@@ -1,7 +1,7 @@
 // La coquille de l'appli est gardée sur l'appareil : elle s'ouvre tout de suite, même sans réseau.
 // L'agenda lui-même n'est pas géré ici : app.js garde sa dernière copie.
 // La version est calculée par version.sh avant chaque publication : tous les fichiers changent alors ensemble.
-const CACHE = 'agenda-e10ae10fb2';
+const CACHE = 'agenda-ed1e62b4ae';
 const COQUILLE = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(
@@ -14,5 +14,12 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   const cherche = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(caches.open(CACHE).then(c => c.match(cherche, { ignoreSearch: true })).then(garde => garde || fetch(e.request)));
+  // Si un autre site de la même adresse a vidé le stockage, on le remplit à nouveau au passage.
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const garde = await c.match(cherche, { ignoreSearch: true });
+    if (garde) return garde;
+    const recu = await fetch(e.request);
+    if (recu.ok) c.put(cherche, recu.clone());
+    return recu;
+  }));
 });
