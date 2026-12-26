@@ -1,7 +1,7 @@
 // La coquille de l'appli est gardée sur l'appareil : elle s'ouvre tout de suite, même sans réseau.
 // L'agenda lui-même n'est pas géré ici : app.js garde sa dernière copie.
 // La version est calculée par version.sh avant chaque publication : tous les fichiers changent alors ensemble.
-const CACHE = 'agenda-1635ba385d';
+const CACHE = 'agenda-ef48c135b6';
 const COQUILLE = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(
