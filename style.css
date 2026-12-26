@@ -1,0 +1,91 @@
+:root {
+  --fond: #eef2f4; --carte: #ffffff; --encre: #15212b; --doux: #5b6975; --trait: #dbe2e7;
+  --papa: #a9cdf4; --maman: #f6b6cf; --route: #f2d27a; --sur: #1b2733; /* aplats pastel, et leur texte */
+  --papa-t: #2a64a5; --maman-t: #b03a6b; --route-t: #7d5a00; /* mêmes teintes, assez foncées pour du texte */
+  --p0: #2b5ea7; --p1: #7a4aa8; --p2: #c23f3f; --p3: #3a7d2f;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0f171d; --carte: #18232b; --encre: #e8eef2; --doux: #9aa9b5; --trait: #2a3842;
+    --papa: #9cc3ee; --maman: #f0aac6; --route: #e8c973; --sur: #14202b;
+    --papa-t: #a9cdf4; --maman-t: #f6b6cf; --route-t: #f2d27a;
+    --p0: #7fb0f0; --p1: #c39bea; --p2: #f28b8b; --p3: #8ccf7e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre);
+  font: 16px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+main, .haut-int { max-width: 620px; margin: 0 auto; padding: 0 16px; }
+
+header { position: sticky; top: 0; z-index: 2; background: var(--fond); border-bottom: 1px solid var(--trait);
+  padding: calc(10px + env(safe-area-inset-top)) 0 0; }
+[hidden] { display: none !important; }
+.haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.relire { flex: none; width: 44px; height: 44px; margin: -4px -10px -4px 0; border: 0; border-radius: 22px; background: none; color: var(--doux); cursor: pointer; }
+.relire svg { display: block; margin: auto; }
+.relire[aria-busy="true"] svg { animation: tourne 1s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .relire[aria-busy="true"] svg { animation: none; opacity: .4; } }
+.avis { margin: 0 -16px; padding: 7px 16px; background: var(--encre); color: var(--fond); font-size: 14px; }
+/* L'état du jour affiché en haut de la liste. Hauteur fixe : la page ne saute pas quand un état apparaît. */
+.etats { display: flex; gap: 8px; margin: 8px 0 10px; height: 52px; }
+.etats div { flex: 1 1 0; min-width: 0; padding: 8px 11px; border-radius: 10px; color: var(--sur); background: var(--maison); line-height: 1.25; }
+.etats .route { background: var(--route); }
+.etats .sans { color: var(--encre); }
+.etats b, .etats span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.etats b { font-size: 15px; letter-spacing: -.01em; } .etats span { font-size: 13px; }
+.filtres { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+.filtres::-webkit-scrollbar, .raccourcis::-webkit-scrollbar { display: none; }
+.filtres button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--trait);
+  background: var(--carte); color: var(--encre); font: inherit; font-size: 15px; cursor: pointer; }
+.filtres button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: var(--fond); font-weight: 600; }
+.raccourcis { display: flex; gap: 4px; overflow-x: auto; margin: 8px -16px 0; padding: 0 16px; scrollbar-width: none; }
+.raccourcis button { flex: none; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent;
+  background: none; color: var(--doux); font: inherit; font-size: 15px; cursor: pointer; }
+.raccourcis button[aria-current="true"] { color: var(--encre); font-weight: 600; border-bottom-color: var(--encre); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--papa-t); outline-offset: 2px; }
+
+/* Deux rubans continus : la maison des enfants, avec les dates dedans, puis les déplacements. */
+ol { list-style: none; margin: 0; padding: 12px 0 110px; }
+li { display: grid; grid-template-columns: 54px 8px 1fr; column-gap: 3px; }
+.quand, .bout { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
+.quand { padding: 14px 0 10px; }
+.quand b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.quand span { font-size: 13px; }
+li:first-child .quand { border-radius: 10px 10px 0 0; }
+.auj .quand b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.enroute .voie { background: var(--route); }
+.suite { padding: 8px 0 8px 7px; min-width: 0; }
+.etat { margin: 5px 0 7px; font-weight: 600; color: var(--route-t); overflow-wrap: anywhere; }
+.papa { --maison: var(--papa); --maison-t: var(--papa-t); } .maman { --maison: var(--maman); --maison-t: var(--maman-t); } .sans { --maison: var(--trait); }
+.sans .quand, .sans .bout { color: var(--encre); }
+
+.ev { background: var(--carte); border-radius: 10px; padding: 9px 12px; margin: 4px 0; }
+.ev .h { color: var(--doux); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ev .t { overflow-wrap: anywhere; }
+.ev .l { color: var(--doux); font-size: 14px; }
+.qui { font-weight: 600; }
+.rien { color: var(--doux); font-size: 15px; padding: 10px 0 8px; }
+.bout { padding: 9px 0; font-size: 13px; font-weight: 600; }
+.bascule p { margin: 0; padding: 7px 0 7px 7px; font-weight: 600; color: var(--maison-t); }
+.mois p { margin: 0; padding: 16px 0 6px 7px; font-size: 15px; font-weight: 600; color: var(--doux); }
+
+.ajouter { position: fixed; right: max(16px, calc(50% - 294px)); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 3;
+  min-height: 50px; display: flex; align-items: center; padding: 0 20px; border-radius: 25px;
+  background: var(--encre); color: var(--fond); font-weight: 600; text-decoration: none; box-shadow: 0 4px 16px rgb(0 0 0 / .22); }
+
+/* Écran affiché quand l'appli ne connaît pas encore le lien de la famille. */
+.accueil { padding: 32px 0; }
+.accueil h2 { margin: 0 0 6px; font-size: 20px; }
+.accueil p { margin: 0 0 16px; color: var(--doux); }
+.accueil label { display: block; margin-bottom: 6px; font-weight: 600; }
+.accueil input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--doux); border-radius: 10px;
+  background: var(--carte); color: var(--encre); font: inherit; }
+.accueil button { width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 10px; background: var(--encre); color: var(--fond);
+  font: inherit; font-weight: 600; cursor: pointer; }
+.accueil .erreur { margin: 10px 0 0; color: var(--maman-t); font-weight: 600; }
+.astuce { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 4px 4px 4px 14px; border-radius: 10px; background: var(--carte); font-size: 15px; }
+.astuce p { flex: 1; margin: 6px 0; }
+.astuce button { flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--papa-t); font: inherit; font-weight: 600; cursor: pointer; }

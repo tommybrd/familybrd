@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eef2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f171d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda">
+<title>Agenda familial</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="haut-int">
+  <div class="haut">
+    <h1 id="titre">Agenda familial</h1>
+    <button class="relire" id="relire" type="button" aria-label="Actualiser"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4v7h-7"/></svg></button>
+  </div>
+  <div class="etats" id="etats" hidden></div>
+  <div class="filtres" id="filtres" role="group" aria-label="Filtrer par personne" hidden></div>
+  <nav class="raccourcis" id="raccourcis" aria-label="Aller à un mois" hidden></nav>
+  <p class="avis" id="avis" role="status" hidden></p>
+</div></header>
+<main>
+  <div class="astuce" id="astuce" hidden><p id="astuce-texte"></p><button id="installer" type="button">Installer</button><button id="fermer" type="button">Fermer</button></div>
+  <section class="accueil" id="accueil" hidden>
+    <h2>Ouvre l’agenda de la famille</h2>
+    <p>À faire une seule fois sur cet appareil.</p>
+    <form id="formulaire">
+      <label for="collage">Colle le lien de la famille</label>
+      <input id="collage" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="erreur" id="erreur" role="alert" hidden></p>
+      <button type="submit">Ouvrir l’agenda</button>
+    </form>
+  </section>
+  <ol id="liste"></ol>
+</main>
+<a class="ajouter" id="ajouter" target="_blank" rel="noopener" hidden>Ajouter</a>
+<script src="app.js"></script>
+</body>
+</html>
