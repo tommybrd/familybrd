@@ -21,12 +21,38 @@ function el(balise, classe, texte) {
   return n;
 }
 
+/** Un bandeau à droite par absence, du jour du départ au jour du retour. Deux absences en même temps se placent côte à côte. */
+function absences(lignes, ligneDuJour) {
+  const occupe = []; // dernière ligne prise dans chaque colonne de bandeaux
+  donnees.deplacements.forEach(d => {
+    const premier = donnees.jours[0].date, dernier = donnees.jours[donnees.jours.length - 1].date;
+    const debut = d.debut.slice(0, 10), fin = d.fin.slice(0, 10);
+    if (fin < premier || debut > dernier) return;
+    const de = ligneDuJour[debut < premier ? premier : debut], a = ligneDuJour[fin > dernier ? dernier : fin];
+    let colonne = occupe.findIndex(l => l < de);
+    if (colonne < 0) colonne = occupe.length;
+    occupe[colonne] = a;
+
+    const bande = el('li', 'absence');
+    bande.style.gridRow = de + ' / ' + (a + 1);
+    bande.style.marginRight = colonne * 46 + 'px';
+    if (!d.journee && debut >= premier) bande.append(el('span', 'depart', heure(d.debut)));
+    bande.append(el('span', 'texte', d.prenoms.join(', ') + ' ' + (d.etat || 'en déplacement') + (d.lieu ? ' · ' + d.lieu : '')));
+    if (!d.journee && fin <= dernier) bande.append(el('span', 'retour', heure(d.fin)));
+    $('liste').append(bande);
+    lignes.slice(de - 1, a).forEach(li => {
+      li.style.paddingRight = Math.max(parseInt(li.style.paddingRight, 10) || 0, (colonne + 1) * 46 + 2) + 'px';
+    });
+  });
+}
+
 /** L'heure de la famille, même si le téléphone est dans un autre fuseau. */
 const maintenant = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
 
 // Les instants arrivent en texte, « 2027-01-04 07:30 », à l'heure de la famille : on les compare tels quels.
 const semaine = d => new Date(d.slice(0, 10) + 'T00:00Z').getUTCDay();
-const enBref = d => JOURS[semaine(d)] + ' ' + Number(d.slice(8, 10)) + ' ' + COURTS[d.slice(5, 7) - 1].toLowerCase();
+const quantieme = d => d.slice(8, 10) === '01' ? '1er' : String(Number(d.slice(8, 10)));
+const enBref = d => JOURS[semaine(d)] + ' ' + quantieme(d) + ' ' + COURTS[d.slice(5, 7) - 1].toLowerCase();
 const heure = d => Number(d.slice(11, 13)) + '\u00a0h' + (d.slice(14) === '00' ? '' : '\u00a0' + d.slice(14));
 const gardeA = t => donnees.gardes.find(g => g.debut <= t && g.fin > t);
 const maisonDe = g => g ? (g.chezPapa ? 'papa' : 'maman') : 'sans';
@@ -39,8 +65,8 @@ function bandeau(jour) {
   affiche = jour;
   const auj = jour === donnees.jours[0].date;
   $('titre').textContent = auj
-    ? 'Aujourd\u2019hui, ' + JOURS_LONGS[semaine(jour)].toLowerCase() + ' ' + Number(jour.slice(8)) + ' ' + COURTS[jour.slice(5, 7) - 1].toLowerCase()
-    : JOURS_LONGS[semaine(jour)] + ' ' + Number(jour.slice(8)) + ' ' + MOIS[jour.slice(5, 7) - 1];
+    ? 'Aujourd\u2019hui, ' + JOURS_LONGS[semaine(jour)].toLowerCase() + ' ' + quantieme(jour) + ' ' + COURTS[jour.slice(5, 7) - 1].toLowerCase()
+    : JOURS_LONGS[semaine(jour)] + ' ' + quantieme(jour) + ' ' + MOIS[jour.slice(5, 7) - 1];
   const tuile = (classe, gros, petit) => {
     const t = el('div', classe);
     t.append(el('b', '', gros), el('span', '', petit));
@@ -54,11 +80,15 @@ function bandeau(jour) {
   $('etats').replaceChildren(...tuiles);
 }
 
+const couleur = p => 'var(--p' + donnees.prenoms.indexOf(p) % 4 + ')';
+
 function filtres() {
   const zone = $('filtres');
+  document.documentElement.style.setProperty('--n', donnees.prenoms.length);
   zone.replaceChildren(...[null, ...donnees.prenoms].map(p => {
     const b = el('button', '', p === null ? 'Tous' : p);
     b.type = 'button';
+    if (p) b.style.setProperty('--c', couleur(p));
     b.setAttribute('aria-pressed', String(filtre === p));
     b.onclick = () => { filtre = p; dessiner(); };
     return b;
@@ -117,7 +147,7 @@ function carte(e) {
   const t = el('div', 't');
   e.prenoms.forEach((p, i) => {
     const s = el('span', 'qui', p);
-    s.style.color = 'var(--p' + donnees.prenoms.indexOf(p) % 4 + ')';
+    s.style.color = couleur(p);
     t.append(s, i < e.prenoms.length - 1 ? ', ' : ' ');
   });
   t.append(e.titre);
@@ -125,6 +155,74 @@ function carte(e) {
   if (e.lieu) c.append(el('div', 'l', e.lieu));
   return c;
 }
+
+// ───────────── Vue en colonnes ─────────────
+
+/** Petite carte dans la colonne d'une personne ; la toucher ouvre la fiche complète. */
+function mini(e, jour) {
+  const b = el('button', 'mini');
+  b.type = 'button';
+  const debut = e.horaire.split(' à ')[0];
+  if (debut !== 'Journée') b.append(el('span', '', debut));
+  b.append(e.titre);
+  b.onclick = () => {
+    $('fiche-titre').textContent = e.titre;
+    $('fiche-qui').textContent = e.prenoms.length ? e.prenoms.join(', ') : 'Toute la famille';
+    $('fiche-quand').textContent = JOURS_LONGS[semaine(jour)] + ' ' + quantieme(jour) + ' ' + MOIS[jour.slice(5, 7) - 1]
+      + (debut === 'Journée' ? ', toute la journée' : ', ' + e.horaire.replace(/^[DJ]/, l => l.toLowerCase()));
+    $('fiche-lieu').textContent = e.lieu;
+    $('fiche').showModal();
+  };
+  return b;
+}
+
+const place = (n, k) => { n.style.gridColumn = String(k + 2); return n; };
+const absent = (p, jour) => donnees.deplacements.find(d => d.prenoms.includes(p) && d.debut.slice(0, 10) <= jour && d.fin.slice(0, 10) >= jour);
+const enfants = () => donnees.enfants || [];
+
+/** Le fond de chaque colonne dit où est la personne : maison pour les enfants, jaune pour un absent. */
+function fonds(li, maison, jour) {
+  donnees.prenoms.forEach((p, k) => {
+    const classe = absent(p, jour) ? 'route' : enfants().includes(p) && maison !== 'sans' ? maison : '';
+    if (classe) li.append(place(el('div', 'fond ' + classe), k));
+  });
+}
+
+function jourEnColonnes(li, j, maison) {
+  fonds(li, maison, j.date);
+  const tous = j.evenements.filter(e => !e.prenoms.length);
+  if (tous.length) {
+    const t = el('div', 'tous');
+    t.append(...tous.map(e => mini(e, j.date)));
+    li.append(t);
+  }
+  donnees.prenoms.forEach((p, k) => {
+    const c = place(el('div', 'case'), k);
+    const d = absent(p, j.date);
+    if (d) {
+      const part = d.debut.slice(0, 10) === j.date, rentre = d.fin.slice(0, 10) === j.date;
+      const ici = el('div', 'ici');
+      ici.append(el('b', '', d.lieu || (d.etat || 'en déplacement').replace(/^./, l => l.toUpperCase())));
+      if (!d.journee && part) ici.append(el('div', '', 'dès ' + heure(d.debut)));
+      if (!d.journee && rentre) ici.append(el('div', '', 'retour ' + heure(d.fin)));
+      c.append(ici);
+    }
+    c.append(...j.evenements.filter(e => e.prenoms.includes(p)).map(e => mini(e, j.date)));
+    if (c.childNodes.length) li.append(c);
+  });
+}
+
+/** Le changement de maison : la nouvelle couleur commence dans les colonnes des enfants, à l'heure dite. */
+function basculeEnColonnes(li, g, jour, demain) {
+  const texte = 'chez ' + (g.chezPapa ? 'Papa' : 'Maman');
+  donnees.prenoms.forEach((p, k) => {
+    if (absent(p, jour) && absent(p, demain)) li.append(place(el('div', 'fond route'), k));
+    else if (enfants().includes(p)) li.append(place(el('p', '', texte), k));
+  });
+}
+
+$('fiche-fermer').onclick = () => $('fiche').close();
+$('fiche').onclick = e => { if (e.target === $('fiche')) $('fiche').close(); };
 
 function dessiner() {
   affiche = null;
@@ -136,50 +234,51 @@ function dessiner() {
   const jourVu = repere ? repere.dataset.jour : null;
   const ecart = repere ? repere.getBoundingClientRect().top - bas() : 0;
   liste.replaceChildren();
+  const colonnes = filtre === null;
+  liste.className = colonnes ? 'colonnes' : '';
   let maison = maisonDe(gardeA(donnees.jours[0].date + ' 00:00'));
   let moisCourant = null;
-  let veille = false; // en déplacement la veille : le second ruban traverse aussi les titres de mois
+  const lignes = [];
+  const ligneDuJour = {};
+  const poser = li => { lignes.push(li); li.style.gridRow = lignes.length; liste.append(li); };
 
   donnees.jours.forEach((j, i) => {
     const [a, m, d] = j.date.split('-').map(Number);
-    const voyages = enDeplacement(j.date);
-    const route = voyages.length ? ' enroute' : '';
-    const titreDeMois = moisCourant !== null && m !== moisCourant
-      ? el('li', 'mois ' + maison + (veille && route)) : null;
+    const titreDeMois = moisCourant !== null && m !== moisCourant ? el('li', 'mois ' + maison) : null;
     if (titreDeMois) {
-      titreDeMois.append(el('div', 'bout'), el('div', 'voie'), el('p', '', MOIS[m - 1][0].toUpperCase() + MOIS[m - 1].slice(1) + ' ' + a));
-      liste.append(titreDeMois);
+      if (!colonnes) titreDeMois.append(el('div', 'bout'));
+      titreDeMois.append(el('p', '', MOIS[m - 1][0].toUpperCase() + MOIS[m - 1].slice(1) + ' ' + a));
+      poser(titreDeMois);
     }
 
-    const li = el('li', 'jour ' + maison + route + (i === 0 ? ' auj' : ''));
+    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : ''));
     li.dataset.jour = j.date;
     if (m !== moisCourant) (titreDeMois || li).dataset.mois = j.date.slice(0, 7);
     moisCourant = m;
     const quand = el('div', 'quand');
     quand.append(el('b', '', d), el('span', '', i === 0 ? 'auj.' : JOURS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]));
-    const suite = el('div', 'suite');
-    voyages.forEach(d => {
-      const part = d.debut.slice(0, 10) === j.date, rentre = d.fin.slice(0, 10) === j.date;
-      const moment = d.journee ? '' : ' à ' + heure(part ? d.debut : d.fin);
-      const quoi = part === rentre ? 'en déplacement' + (d.lieu ? '\u00a0: ' + d.lieu : '')
-        : part ? (d.lieu ? 'part pour ' + d.lieu : 'part en déplacement') + moment : 'rentre' + (moment || ' de déplacement');
-      suite.append(el('div', 'etat', d.prenoms.join(', ') + ' ' + quoi));
-    });
-    const vus = j.evenements.filter(e => !filtre || !e.prenoms.length || e.prenoms.includes(filtre));
-    if (vus.length) suite.append(...vus.map(carte)); else if (!voyages.length) suite.append(el('div', 'rien', 'Rien de prévu'));
-    li.append(quand, el('div', 'voie'), suite);
-    liste.append(li);
+    li.append(quand);
+    if (colonnes) jourEnColonnes(li, j, maison);
+    else {
+      const suite = el('div', 'suite');
+      const vus = j.evenements.filter(e => !e.prenoms.length || e.prenoms.includes(filtre));
+      if (vus.length) suite.append(...vus.map(carte)); else suite.append(el('div', 'rien', 'Rien de prévu'));
+      li.append(suite);
+    }
+    poser(li);
+    ligneDuJour[j.date] = lignes.length;
 
     const c = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date);
     if (c) {
       maison = maisonDe(c);
-      const encore = route && voyages.some(d => d.fin.slice(0, 10) > j.date) ? ' enroute' : '';
-      const b = el('li', 'bascule ' + maison + encore);
-      b.append(el('div', 'bout', heure(c.debut)), el('div', 'voie'), el('p', '', 'Enfants chez ' + (c.chezPapa ? 'Papa' : 'Maman')));
-      liste.append(b);
+      const b = el('li', 'bascule ' + maison);
+      b.append(el('div', 'bout', heure(c.debut)));
+      if (colonnes) basculeEnColonnes(b, c, j.date, (donnees.jours[i + 1] || j).date);
+      else b.append(el('p', '', 'Enfants chez ' + (c.chezPapa ? 'Papa' : 'Maman')));
+      poser(b);
     }
-    veille = Boolean(route);
   });
+  if (!colonnes) absences(lignes, ligneDuJour);
 
   const retrouve = jourVu && liste.querySelector('[data-jour="' + jourVu + '"]');
   if (retrouve) scrollTo(0, scrollY + retrouve.getBoundingClientRect().top - bas() - ecart);
@@ -279,6 +378,8 @@ $('formulaire').onsubmit = e => {
   if (FORME_CLE.test($('collage').value)) demarrer($('collage').value);
   else { $('erreur').textContent = 'Ce texte ne contient pas le lien. Copie-le en entier.'; $('erreur').hidden = false; }
 };
+// Le texte des bandeaux reste visible sous l'en-tête pendant le défilement.
+new ResizeObserver(() => document.documentElement.style.setProperty('--bas', $('entete').offsetHeight + 'px')).observe($('entete'));
 addEventListener('hashchange', () => { if (FORME_CLE.test(location.hash) && !location.hash.includes(cle)) demarrer(location.hash); });
 addEventListener('online', relire);
 

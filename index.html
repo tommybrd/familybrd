@@ -17,14 +17,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="haut-int">
+<header id="entete"><div class="haut-int">
   <div class="haut">
     <h1 id="titre">Agenda familial</h1>
     <button class="relire" id="relire" type="button" aria-label="Actualiser"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4v7h-7"/></svg></button>
   </div>
   <div class="etats" id="etats" hidden></div>
-  <div class="filtres" id="filtres" role="group" aria-label="Filtrer par personne" hidden></div>
   <nav class="raccourcis" id="raccourcis" aria-label="Aller à un mois" hidden></nav>
+  <div class="filtres" id="filtres" role="group" aria-label="Filtrer par personne" hidden></div>
   <p class="avis" id="avis" role="status" hidden></p>
 </div></header>
 <main>
@@ -42,6 +42,13 @@
   <ol id="liste"></ol>
 </main>
 <a class="ajouter" id="ajouter" target="_blank" rel="noopener" hidden>Ajouter</a>
+<dialog class="fiche" id="fiche" aria-labelledby="fiche-titre">
+  <h2 id="fiche-titre"></h2>
+  <p id="fiche-qui"></p>
+  <p id="fiche-quand"></p>
+  <p id="fiche-lieu"></p>
+  <button id="fiche-fermer" type="button">Fermer</button>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
