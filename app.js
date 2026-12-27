@@ -264,6 +264,22 @@ function visite(e, jour) {
 $('fiche-fermer').onclick = () => $('fiche').close();
 $('fiche').onclick = e => { if (e.target === $('fiche')) $('fiche').close(); };
 
+/** Un titre par semaine, du lundi au dimanche. Les deux premières ont un nom, plus rapide à lire que des dates. */
+function titreDeSemaine(i) {
+  const du = donnees.jours[i].date;
+  const reste = (7 - semaine(du)) % 7; // jours jusqu'au dimanche
+  const au = new Date(Date.parse(du + 'T00:00Z') + reste * 864e5).toISOString().slice(0, 10);
+  const memeMois = du.slice(0, 7) === au.slice(0, 7);
+  const dates = du === au ? quantieme(du) + ' ' + MOIS[du.slice(5, 7) - 1]
+    : quantieme(du) + (memeMois ? '' : ' ' + MOIS[du.slice(5, 7) - 1]) + ' au ' + quantieme(au) + ' ' + MOIS[au.slice(5, 7) - 1];
+  const nom = i === 0 ? 'Cette semaine' : i <= 7 ? 'Semaine prochaine' : '';
+  const li = el('li', 'semaine');
+  const h = el('h2', '', nom || majuscule(dates));
+  if (nom) h.append(el('span', '', dates));
+  li.append(h);
+  return li;
+}
+
 function dessiner() {
   affiche = null;
   filtres();
@@ -283,19 +299,17 @@ function dessiner() {
   const poser = li => { lignes.push(li); li.style.gridRow = lignes.length; liste.append(li); };
 
   donnees.jours.forEach((j, i) => {
-    const [a, m, d] = j.date.split('-').map(Number);
-    const titreDeMois = moisCourant !== null && m !== moisCourant ? el('li', 'mois ' + maison) : null;
-    if (titreDeMois) {
-      titreDeMois.append(el('div', 'bout'), el('p', '', MOIS[m - 1][0].toUpperCase() + MOIS[m - 1].slice(1) + ' ' + a));
-      poser(titreDeMois);
-    }
+    const jour = semaine(j.date), mois = j.date.slice(0, 7);
+    const titre = i === 0 || jour === 1 ? titreDeSemaine(i) : null;
+    if (titre) poser(titre);
 
-    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : ''));
+    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : '') + (jour === 6 || jour === 0 ? ' we' : ''));
     li.dataset.jour = j.date;
-    if (m !== moisCourant) (titreDeMois || li).dataset.mois = j.date.slice(0, 7);
-    moisCourant = m;
+    if (mois !== moisCourant) (titre || li).dataset.mois = mois;
     const quand = el('div', 'quand');
-    quand.append(el('span', '', i === 0 ? 'auj.' : JOURS[semaine(j.date)]), el('b', '', d));
+    quand.append(el('span', 'nom', JOURS_LONGS[jour].slice(0, 3)), el('b', '', Number(j.date.slice(8))));
+    if (moisCourant && mois !== moisCourant) quand.append(el('span', 'mois', COURTS[mois.slice(5) - 1].toLowerCase()));
+    moisCourant = mois;
     const suite = el('div', 'suite');
     const vus = j.evenements.filter(e => !aDroite.has(e)).filter(e => !filtre || !e.prenoms.length || e.prenoms.includes(filtre));
     suite.append(...vus.filter(e => e.maison).map(e => visite(e, j.date)), ...vus.filter(e => !e.maison).map(e => ligne(e, j.date)));
@@ -306,7 +320,7 @@ function dessiner() {
     const c = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date);
     if (c) {
       maison = maisonDe(c);
-      const b = el('li', 'bascule ' + maison);
+      const b = el('li', 'bascule ' + maison + (jour === 6 || jour === 0 ? ' we' : ''));
       b.append(el('div', 'bout', heure(c.debut)), el('p', '', 'Enfants chez ' + (c.chezPapa ? 'Papa' : 'Maman')));
       poser(b);
     }
