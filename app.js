@@ -235,8 +235,9 @@ function ouvrir(e, jour, bandeau) {
     ? 'du ' + enLettres(enTexte(e.debut)) + (e.journee ? '' : ', ' + heure(enTexte(e.debut)) + ',') + ' au ' + enLettres(jour) + (bandeau.rentre ? ', ' + bandeau.rentre : '')
     : enLettres(jour) + (e.horaire === 'Journée' ? ', toute la journée' : ', ' + e.horaire.replace(/^[DJ]/, l => l.toLowerCase()));
   // En journée entière, la fin est le lendemain à minuit.
-  montrerFiche(e.maison || e.titre, e.maison ? e.titre + ', à la maison' : e.prenoms.join(', ') || INCONNU, quand, e.lieu,
-    e.id && { ...e, ...(e.maison && { titre: e.maison.toLowerCase(), prenoms: e.titre.split(', ') }), debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
+  const personne = e.saisi ? ['À la maison', ...e.prenoms].join(', ') : e.maison ? e.titre + ', à la maison' : e.prenoms.join(', ') || INCONNU;
+  montrerFiche(e.saisi ? e.titre : e.maison || e.titre, personne, quand, e.lieu,
+    e.id && { ...e, ...(e.saisi || (e.maison && { titre: e.maison.toLowerCase(), prenoms: e.titre.split(', ') })), debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
 }
 
 function ouvrirAbsence(d) {
@@ -484,20 +485,22 @@ function avecLaVeille(recu) {
 }
 
 /** Complète ce que le programme renvoie : personnes, couleurs et absences se lisent dans les titres. */
+const NOUNOU = /^[^\p{L}\p{N}]*nounou(?![\p{L}\p{N}])/iu; // quelqu'un vient à la maison, comme pour le ménage
 function comprendre(recu) {
   if (recu.couleurs) return recu; // déjà fait
   const connus = [...recu.prenoms], absents = new Map();
   const lire = e => {
     const lu = separer(e.titre, connus);
     lu.prenoms.forEach(p => { if (!connus.includes(p)) connus.push(p); });
-    return { ...e, titre: lu.titre || 'Sans titre', prenoms: [...new Set([...e.prenoms, ...lu.prenoms])] };
+    const titre = lu.titre || 'Sans titre', prenoms = [...new Set([...e.prenoms, ...lu.prenoms])];
+    return NOUNOU.test(titre) ? { ...e, maison: 'Nounou', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } } : { ...e, titre, prenoms };
   };
   const deplacements = recu.deplacements.map(lire);
   const jours = soirees(recu.jours).map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
-    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
+    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
     if (!parti) return true;
     const mot = sansAccent(parti[1]);
-    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' : mot,
+    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' + (parti[2] ? ' pro' : '') : mot,
       lieu: e.titre.slice(parti[0].length).trim() || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
     return false;
   }) }));
@@ -590,6 +593,44 @@ const champ = nom => $('rdv-' + nom);
 const enMinutes = (jour, h) => Date.parse(jour + 'T' + h + 'Z') / 60000;
 const deMinutes = m => new Date(m * 60000).toISOString().slice(0, 16).split('T');
 
+/** Les rendez-vous qui reviennent souvent : une touche remplit le titre et la durée (en minutes, 0 pour la journée). */
+const TYPES = [
+  { signe: '🏃', nom: 'Sport', titre: 'sport', duree: 60 },
+  { signe: '💼', nom: 'Déplacement pro', titre: 'déplacement pro', duree: 0 },
+  { signe: '✂️', nom: 'Coiffeur', titre: 'coiffeur', duree: 45 },
+  { signe: '🧸', nom: 'Nounou', titre: 'nounou', duree: 180, pourPersonne: true },
+];
+let type = null; // le type choisi
+let avantType = null; // ce que le formulaire contenait avant lui
+
+/** Une deuxième touche sur le même type l'enlève et rend le formulaire comme il était. */
+function choisirType(t) {
+  if (!type) avantType = { titre: champ('titre').value, journee: champ('journee').checked, ecart, choisis: [...choisis] };
+  type = type === t ? null : t;
+  champ('titre').value = type ? type.titre : avantType.titre;
+  champ('journee').checked = type ? !type.duree : avantType.journee;
+  ecart = type ? type.duree : avantType.ecart;
+  if (parDefaut) choisis = new Set(type && type.pourPersonne ? [] : avantType.choisis);
+  champ('titre').blur();
+  erreurSaisie('');
+  journee();
+  decaler();
+  qui();
+  types();
+}
+function types() {
+  champ('types').replaceChildren(...TYPES.map(t => {
+    const b = el('button', ''), signe = el('span', '', t.signe);
+    signe.setAttribute('aria-hidden', 'true');
+    b.type = 'button';
+    b.append(signe, t.nom);
+    b.setAttribute('aria-pressed', String(t === type));
+    b.onclick = () => choisirType(t);
+    return b;
+  }));
+  champ('lieu').placeholder = type && !type.duree ? 'Quelle ville ?' : '';
+}
+
 function nouveau() {
   const auj = maintenant();
   const jour = affiche || auj.slice(0, 10);
@@ -613,6 +654,9 @@ function saisir(e) {
   champ('a').value = e.journee ? '10:00' : e.fin.slice(11);
   champ('serie').hidden = !e.serie;
   proposes = [...new Set([...personnes(), ...e.prenoms])];
+  type = null;
+  types();
+  champ('types').hidden = Boolean(e.v);
   parDefaut = !e.v;
   qui();
   journee();

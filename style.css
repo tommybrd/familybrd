@@ -109,6 +109,11 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 /* Créer ou modifier. Posé en haut de l'écran : le clavier du téléphone ne cache pas les premiers champs. */
 .saisie { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 16px 18px; overflow: auto; overscroll-behavior: contain; }
 .saisie h2 { margin: 0 0 10px; outline: 0; }
+.types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.types button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
+.types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
+.types span { font-size: 18px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
 .saisie legend span { color: var(--encre); font-weight: 600; }
 .saisie input:not([type="checkbox"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;
