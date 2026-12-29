@@ -40,8 +40,8 @@ function longs() {
     long.jours.push(e);
   }));
   return [...vus.values()].filter(l => {
-    const matin = /^Jusqu.à (\d+)/.exec(l.jours[l.jours.length - 1].horaire);
-    const uneNuit = l.a === l.de + 1 && matin && Number(matin[1]) <= 6; // un vol de nuit reste un rendez-vous
+    const { debut, fin, journee } = l.jours[0], arrivee = enTexte(fin);
+    const uneNuit = !journee && veilleDe(arrivee.slice(0, 10)) === enTexte(debut).slice(0, 10) && arrivee.slice(11) < '07:00'; // un vol de nuit reste un rendez-vous
     return l.a > l.de && !uneNuit;
   });
 }
@@ -51,7 +51,7 @@ function bandeaux() {
   const premier = donnees.jours[0].date, n = donnees.jours.length, dernier = donnees.jours[n - 1].date;
   const rang = date => donnees.jours.findIndex(j => j.date === date);
   const absences = donnees.deplacements
-    .map(d => ({ d, debut: d.debut.slice(0, 10), fin: d.fin.slice(0, 10) }))
+    .map(d => ({ d, debut: d.debut.slice(0, 10), fin: dernierJour(d.debut, d.fin) }))
     .filter(x => x.fin >= premier && x.debut <= dernier)
     .map(({ d, debut, fin }) => ({
       de: debut < premier ? 0 : rang(debut), a: fin > dernier ? n - 1 : rang(fin), absence: true,
@@ -114,6 +114,18 @@ function poserBandeau(b, lignes, ligneDuJour) {
 /** L'heure de la famille, même si le téléphone est dans un autre fuseau. */
 const enTexte = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(date);
 const maintenant = () => enTexte(new Date());
+// La journée bascule à 5 h, pas à minuit : une soirée reste entière dans le jour où elle commence.
+const BASCULE = '05:00';
+const veilleDe = jour => new Date(Date.parse(jour + 'T00:00Z') - 864e5).toISOString().slice(0, 10);
+const aujourdhui = () => {
+  const t = maintenant(), jour = t.slice(0, 10);
+  return t.slice(11) < BASCULE ? veilleDe(jour) : jour;
+};
+/** Le dernier jour d'un événement, de « debut » à « fin » : la veille s'il finit dans la nuit. */
+const dernierJour = (debut, fin) => {
+  const jour = fin.slice(0, 10);
+  return debut.slice(0, 10) < jour && fin.slice(11) <= BASCULE ? veilleDe(jour) : jour;
+};
 
 // Les instants arrivent en texte, « 2027-01-04 07:30 », à l'heure de la famille : on les compare tels quels.
 const semaine = d => new Date(d.slice(0, 10) + 'T00:00Z').getUTCDay();
@@ -123,28 +135,16 @@ const heure = d => Number(d.slice(11, 13)) + '\u00a0h' + (d.slice(14) === '00' ?
 const gardeA = t => donnees.gardes.find(g => g.debut <= t && g.fin > t);
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
 const maisonDe = g => g ? (g.chezPapa ? 'papa' : 'maman') : 'sans';
-const enDeplacement = jour => donnees.deplacements.filter(d => d.debut.slice(0, 10) <= jour && d.fin.slice(0, 10) >= jour);
 
-// Le bandeau dit où en est la famille le jour affiché en haut de la liste ; pour aujourd'hui, à l'instant présent.
+// Le titre dit quel jour est affiché en haut de la liste.
 let affiche = null;
-function bandeau(jour) {
+function titrer(jour) {
   if (affiche === jour) return;
   affiche = jour;
   const auj = jour === donnees.jours[0].date;
   $('titre').textContent = auj
     ? 'Aujourd\u2019hui, ' + JOURS_LONGS[semaine(jour)].toLowerCase() + ' ' + quantieme(jour) + ' ' + COURTS[jour.slice(5, 7) - 1].toLowerCase()
     : JOURS_LONGS[semaine(jour)] + ' ' + quantieme(jour) + ' ' + MOIS[jour.slice(5, 7) - 1];
-  const tuile = (classe, gros, petit) => {
-    const t = el('div', classe);
-    t.append(el('b', '', gros), el('span', '', petit));
-    return t;
-  };
-  const g = gardeA(auj ? maintenant() : jour + ' 12:00');
-  const tuiles = [g ? tuile(maisonDe(g), 'Enfants chez ' + (g.chezPapa ? 'Papa' : 'Maman'), 'jusqu\u2019au ' + enBref(g.fin))
-    : tuile('sans', 'Garde non renseignée', 'pour ce jour')];
-  enDeplacement(jour).slice(0, 1).forEach(d => tuiles.push(
-    tuile('route', d.prenoms.join(', ') + (d.lieu ? ' : ' + d.lieu : ''), 'de retour ' + enBref(d.fin))));
-  $('etats').replaceChildren(...tuiles);
 }
 
 const concerne = e => !filtre || (filtre === INCONNU ? !e.prenoms.length : e.prenoms.includes(filtre));
@@ -196,7 +196,7 @@ function situer() {
   const vu = mois.filter(li => li.getBoundingClientRect().top <= bas() + 24).pop() || mois[0];
   if (!vu) return;
   const jour = [...document.querySelectorAll('.jour')].find(li => li.getBoundingClientRect().bottom > bas() + 24);
-  if (jour) bandeau(jour.dataset.jour);
+  if (jour) titrer(jour.dataset.jour);
   [...$('raccourcis').children].forEach(b => {
     const ici = b.dataset.vers === vu.dataset.mois;
     b.setAttribute('aria-current', String(ici));
@@ -342,7 +342,7 @@ function dessiner() {
     const quand = el('div', 'quand');
     const nom = el('span', 'nom', JOURS_LONGS[jour][0].toUpperCase());
     nom.setAttribute('role', 'img');
-    nom.setAttribute('aria-label', JOURS_LONGS[jour]);
+    nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)));
     quand.append(nom, el('b', '', Number(j.date.slice(8))));
     if (moisCourant && mois !== moisCourant) quand.append(el('span', 'mois', COURTS[mois.slice(5) - 1].toLowerCase()));
     moisCourant = mois;
@@ -366,6 +366,54 @@ function dessiner() {
   const retrouve = jourVu && liste.querySelector('[data-jour="' + jourVu + '"]');
   if (retrouve) scrollTo(0, scrollY + retrouve.getBoundingClientRect().top - bas() - ecart);
   raccourcis();
+}
+
+// ───────────── Pour patienter ─────────────
+// Google met quelques secondes à répondre : une famille d'oiseaux sautille en attendant, puis s'envole.
+
+const LECTURE = ['On va chercher les nouvelles…', 'Ça arrive à tire-d\u2019aile…', 'Tout le monde est là ?', 'Encore un battement d\u2019ailes…'];
+const ECRITURE = ['On porte ça à l\u2019agenda…', 'Ça vole, ça vole…', 'Presque posé…'];
+
+function oiseau(teinte) {
+  const forme = (nom, traits, classe) => {
+    const f = document.createElementNS('http://www.w3.org/2000/svg', nom);
+    Object.entries(traits).forEach(([cle, valeur]) => f.setAttribute(cle, valeur));
+    if (classe) f.setAttribute('class', classe);
+    return f;
+  };
+  const svg = forme('svg', { viewBox: '0 0 34 30' }, 'oiseau');
+  svg.style.setProperty('--c', teinte);
+  svg.append(
+    forme('path', { d: 'M14 23v5M19 23v5' }, 'pattes'),
+    forme('path', { d: 'M9 13 1 9l2 9 7 1z' }, 'corps'),
+    forme('circle', { cx: 17, cy: 15, r: 10 }, 'corps'),
+    forme('path', { d: 'M26 11.5l7 3-7 3z' }, 'bec'),
+    forme('circle', { cx: 21.5, cy: 12, r: 1.8 }, 'oeil'),
+    forme('path', { d: 'M8 14h12c0 5-3 7.5-6 7.5S8 19 8 14z' }, 'aile'));
+  return svg;
+}
+
+/** Montre les oiseaux dans cette zone si l'attente dure. Rend la fonction qui les renvoie ; avec « vrai », ils s'envolent. */
+function patienter(zone, classe, phrases) {
+  const boite = el('div', 'patience ' + classe), fil = el('div', 'fil'), mots = el('p', '', phrases[0]);
+  boite.setAttribute('role', 'status');
+  const teintes = donnees ? personnes().slice(0, 5).map(couleur) : [];
+  fil.append(...(teintes.length > 1 ? teintes : ['var(--g9)', 'var(--g10)', 'var(--g3)', 'var(--g4)']).map(oiseau));
+  fil.setAttribute('aria-hidden', 'true');
+  boite.append(fil, mots);
+  let n = 0, suite;
+  const debut = setTimeout(() => {
+    zone.append(boite);
+    suite = setInterval(() => { mots.textContent = phrases[++n % phrases.length]; }, 2600);
+  }, 350);
+  return reussi => {
+    clearTimeout(debut);
+    clearInterval(suite);
+    if (!reussi || !boite.isConnected) return boite.remove();
+    mots.textContent = 'C\u2019est à jour !';
+    boite.classList.add('envol');
+    setTimeout(() => boite.remove(), 1100);
+  };
 }
 
 // ───────────── Mémoire de l'appareil ─────────────
@@ -401,6 +449,40 @@ function etiqueter({ titre, prenoms }) {
   return !nu || /^enfants chez (papa|maman)$/i.test(nu) ? nu : [nu, ...(prenoms || []).map(p => '#' + p)].join(' ');
 }
 
+/** Une soirée revient le lendemain dans les données : on l'en retire, et son heure de fin passe à la veille. */
+function soirees(jours) {
+  const finies = new Map(); // jour -> événements qui s'y terminent, dans la nuit qui suit
+  const triees = jours.map(j => ({ ...j, evenements: j.evenements.filter(e => {
+    if (e.journee || dernierJour(enTexte(e.debut), enTexte(e.fin)) >= j.date) return true;
+    const veille = veilleDe(j.date);
+    finies.set(veille, (finies.get(veille) || new Set()).add(e.id));
+    return false;
+  }) }));
+  return triees.map(j => !finies.has(j.date) ? j : { ...j, evenements: j.evenements.map(e => {
+    if (!finies.get(j.date).has(e.id)) return e;
+    const fin = heure(enTexte(e.fin)).replace(/\u00a0/g, ' ');
+    return { ...e, horaire: /^Dès /.test(e.horaire) ? e.horaire.slice(4) + ' à ' + fin : 'Jusqu\'à ' + fin };
+  }) });
+}
+
+/** Entre minuit et 5 h, le programme a déjà changé de jour : on remet devant celui qui n'est pas fini. */
+function avecLaVeille(recu) {
+  const veille = aujourdhui(), premier = recu.jours[0];
+  if (premier.date <= veille) return recu;
+  const copie = memoire.lire('copie');
+  const avant = copie ? comprendre(copie.donnees) : { jours: [], gardes: [], deplacements: [] };
+  const encore = premier.evenements.filter(e => enTexte(e.debut).slice(0, 10) <= veille)
+    .map(e => ({ ...e, horaire: e.journee || enTexte(e.debut).slice(0, 10) < veille ? 'Journée' : 'Dès ' + heure(enTexte(e.debut)).replace(/\u00a0/g, ' ') }));
+  const passes = (avant.jours.find(j => j.date === veille) || { evenements: [] }).evenements.filter(e => enTexte(e.fin) <= premier.date + ' 00:00');
+  const evenements = [...encore, ...passes].sort((a, b) => b.journee - a.journee || a.debut - b.debut);
+  return {
+    ...recu,
+    jours: [{ date: veille, evenements }, ...recu.jours],
+    gardes: [...avant.gardes.filter(g => g.fin > veille && g.fin <= premier.date + ' 00:00'), ...recu.gardes],
+    deplacements: [...avant.deplacements.filter(d => d.fin.slice(0, 10) === veille), ...recu.deplacements],
+  };
+}
+
 /** Complète ce que le programme renvoie : personnes, couleurs et absences se lisent dans les titres. */
 function comprendre(recu) {
   if (recu.couleurs) return recu; // déjà fait
@@ -411,7 +493,7 @@ function comprendre(recu) {
     return { ...e, titre: lu.titre || 'Sans titre', prenoms: [...new Set([...e.prenoms, ...lu.prenoms])] };
   };
   const deplacements = recu.deplacements.map(lire);
-  const jours = recu.jours.map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
+  const jours = soirees(recu.jours).map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
     const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
     if (!parti) return true;
     const mot = sansAccent(parti[1]);
@@ -439,11 +521,11 @@ let ecritures = 0;
 
 /** Affiche une copie de l'agenda ; les jours passés depuis la lecture sont retirés. */
 function montrer(copie) {
-  const auj = maintenant().slice(0, 10);
+  const auj = aujourdhui();
   const jours = copie.donnees.jours.filter(j => j.date >= auj);
   if (!jours.length) return false;
   donnees = comprendre({ ...copie.donnees, jours });
-  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
+  $('ajouter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
   identite();
   $('accueil').hidden = true;
   conseiller();
@@ -459,11 +541,13 @@ function avis(texte) {
 }
 
 function recevoir(recu) {
-  const copie = { le: maintenant(), donnees: recu };
+  const lu = comprendre(avecLaVeille(recu));
+  const copie = { le: maintenant(), donnees: lu };
   memoire.garder('copie', copie);
   derniere = Date.now();
   avis('');
   montrer(copie);
+  return lu;
 }
 
 async function relire() {
@@ -471,12 +555,16 @@ async function relire() {
   enCours = true;
   const avant = ecritures;
   $('relire').setAttribute('aria-busy', 'true');
+  const premiere = !donnees;
+  const fini = patienter(premiere ? document.querySelector('main') : document.body, premiere ? 'grande' : 'petite', LECTURE);
+  let reussi = false;
   try {
     const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store' });
     const recu = await reponse.json();
     if (recu.erreur === 'lien') return demander('Ce lien ne marche plus. Demande le nouveau.');
     if (!recu.jours) throw new Error('Réponse inattendue');
     if (avant !== ecritures) return; // un rendez-vous vient d'être enregistré : cette lecture est déjà dépassée
+    reussi = !premiere;
     recevoir(recu);
   } catch {
     const copie = memoire.lire('copie');
@@ -484,6 +572,7 @@ async function relire() {
     avis(donnees ? 'Hors ligne. Dernière lecture ' + quand + '.' : 'Pas de connexion. Réessaie dans un instant.');
   } finally {
     enCours = false;
+    fini(reussi);
     $('relire').removeAttribute('aria-busy');
   }
 }
@@ -623,6 +712,7 @@ function enregistrer() {
 async function envoyer(demande) {
   erreurSaisie('');
   occupe(true);
+  const fini = patienter($('saisie'), 'milieu', ECRITURE);
   let recu;
   try {
     // Texte simple : le navigateur l'envoie sans demande préalable, qu'Apps Script ne sait pas traiter.
@@ -630,12 +720,12 @@ async function envoyer(demande) {
     recu = await reponse.json();
   } catch { /* pas de réseau, ou réponse illisible : recu reste vide */ }
   occupe(false);
+  fini();
   if (!recu) return erreurSaisie('Pas de réponse. Réessaie dans un instant : il ne sera pas en double.');
   if (recu.erreur === 'lien') { $('saisie').close(); return demander('Ce lien ne marche plus. Demande le nouveau.'); }
   if (recu.donnees) {
     ecritures++;
-    recu.donnees = comprendre(recu.donnees);
-    recevoir(recu.donnees);
+    recu.donnees = recevoir(recu.donnees);
   }
   if (recu.ok) {
     $('saisie').close();
@@ -693,7 +783,7 @@ function demander(erreur) {
   $('titre').textContent = 'FamilyBrd';
   history.replaceState(null, '', location.pathname);
   $('liste').replaceChildren();
-  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
+  $('ajouter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
   if ($('qui').open) $('qui').close();
   $('erreur').textContent = erreur || '';
   $('erreur').hidden = !erreur;
@@ -768,7 +858,7 @@ addEventListener('online', relire);
 // En rouvrant l'appli : on enlève les jours passés tout de suite, puis on relit (au plus une fois par minute).
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !donnees) return;
-  if (donnees.jours[0].date < maintenant().slice(0, 10)) montrer({ donnees });
+  if (donnees.jours[0].date < aujourdhui()) montrer({ donnees });
   else { affiche = null; situer(); }
   if (Date.now() - derniere > 60000) relire();
 });

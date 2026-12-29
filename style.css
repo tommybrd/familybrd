@@ -30,13 +30,6 @@ h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; white
 @keyframes tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .relire[aria-busy="true"] svg { animation: none; opacity: .4; } }
 .avis { margin: 0 -12px; padding: 7px 12px; background: var(--encre); color: var(--fond); font-size: 14px; }
-/* L'état du jour affiché en haut de la liste. Hauteur fixe : la page ne saute pas quand un état apparaît. */
-.etats { display: flex; gap: 8px; margin: 8px 0 10px; height: 52px; }
-.etats div { flex: 1 1 0; min-width: 0; padding: 8px 11px; border-radius: 10px; color: var(--sur); background: var(--maison); line-height: 1.25; }
-.etats .route { background: var(--route); }
-.etats .sans { color: var(--encre); }
-.etats b, .etats span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.etats b { font-size: 15px; letter-spacing: -.01em; } .etats span { font-size: 13px; }
 .raccourcis { display: flex; gap: 2px; overflow-x: auto; margin: 0 -12px; padding: 0 12px; scrollbar-width: none; }
 .raccourcis::-webkit-scrollbar { display: none; }
 .raccourcis button { flex: none; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent;
@@ -140,6 +133,28 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .saisie button:disabled { opacity: .55; }
 .neuf { animation: neuf 2.4s ease-out; }
 @keyframes neuf { 0%, 40% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
+
+/* Pour patienter : une famille d'oiseaux sur un fil. Petite en bas à gauche, au milieu pendant un enregistrement, grande à la première ouverture. */
+.patience { pointer-events: none; text-align: center; animation: arrive .35s ease-out; }
+.patience p { margin: 7px 0 0; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.petite, .milieu { position: fixed; z-index: 3; padding: 14px 14px 9px; border-radius: 16px; background: var(--carte); color: var(--encre); box-shadow: 0 4px 16px rgb(0 0 0 / .22), inset 0 0 0 1px var(--trait); }
+.petite { left: max(12px, calc(50% - 364px)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+.milieu { left: 50%; top: 38%; translate: -50% 0; padding: 22px 24px 14px; }
+.grande { padding: 22vh 0 0; }
+.fil { display: flex; justify-content: center; gap: 5px; width: max-content; margin: 0 auto; padding: 0 10px; border-bottom: 2px solid var(--doux); border-radius: 2px; }
+.oiseau { display: block; width: 30px; height: 27px; overflow: visible; transform-origin: 50% 100%; animation: sautille 1.3s ease-in-out infinite; }
+.milieu .oiseau { width: 40px; height: 36px; } .grande .oiseau { width: 52px; height: 46px; } .grande p { margin-top: 16px; font-size: 16px; color: var(--doux); }
+.oiseau:nth-child(2) { animation-delay: .16s; } .oiseau:nth-child(3) { animation-delay: .32s; } .oiseau:nth-child(4) { animation-delay: .48s; } .oiseau:nth-child(5) { animation-delay: .64s; }
+.oiseau .corps { fill: var(--c); } .oiseau .oeil { fill: var(--sur-rond); } .oiseau .bec { fill: #f0a72e; }
+.oiseau .pattes { fill: none; stroke: #f0a72e; stroke-width: 2; stroke-linecap: round; }
+.oiseau .aile { fill: var(--sur-rond); opacity: .5; transform-box: fill-box; transform-origin: 50% 0; animation: bat 1.3s ease-in-out infinite; animation-delay: inherit; }
+.envol .oiseau { animation: envole .9s ease-in both; } .envol .aile { animation-duration: .18s; }
+.envol .oiseau:nth-child(2) { animation-delay: .06s; } .envol .oiseau:nth-child(3) { animation-delay: .12s; } .envol .oiseau:nth-child(4) { animation-delay: .18s; } .envol .oiseau:nth-child(5) { animation-delay: .24s; }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sautille { 0%, 55%, 100% { transform: none; } 8% { transform: scale(1.12, .84); } 26% { transform: translateY(-11px) scale(.95, 1.06) rotate(-6deg); } 44% { transform: scale(1.1, .87); } }
+@keyframes bat { 0%, 55%, 100% { transform: none; } 18%, 34% { transform: scaleY(-.9); } 26% { transform: scaleY(.6); } }
+@keyframes envole { 20% { transform: scale(1.12, .84); } to { transform: translate(90px, -150px) rotate(-14deg) scale(.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .patience, .patience * { animation: none !important; } }
 
 /* Qui utilise cet appareil : demandé une fois, rappelé tout en bas de la liste. */
 .qui h2 { outline: 0; }
