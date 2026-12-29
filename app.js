@@ -345,7 +345,6 @@ function dessiner() {
     nom.setAttribute('role', 'img');
     nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)));
     quand.append(nom, el('b', '', Number(j.date.slice(8))));
-    if (moisCourant && mois !== moisCourant) quand.append(el('span', 'mois', COURTS[mois.slice(5) - 1].toLowerCase()));
     moisCourant = mois;
     const suite = el('div', 'suite');
     const vus = j.evenements.filter(e => !aDroite.has(e)).filter(e => e.maison || concerne(e));
@@ -375,13 +374,18 @@ function dessiner() {
 const LECTURE = ['On va chercher les nouvelles…', 'Ça arrive à tire-d\u2019aile…', 'Tout le monde est là ?', 'Encore un battement d\u2019ailes…'];
 const ECRITURE = ['On porte ça à l\u2019agenda…', 'Ça vole, ça vole…', 'Presque posé…'];
 
+function forme(nom, traits, classe) {
+  const f = document.createElementNS('http://www.w3.org/2000/svg', nom);
+  Object.entries(traits).forEach(([nomDuTrait, valeur]) => f.setAttribute(nomDuTrait, valeur));
+  if (classe) f.setAttribute('class', classe);
+  return f;
+}
+function nuage() {
+  const svg = forme('svg', { viewBox: '0 0 120 50' }, 'nuage');
+  svg.append(forme('path', { d: 'M22 48a18 18 0 0 1 2-36 26 26 0 0 1 47-4 20 20 0 0 1 29 13 14 14 0 0 1-2 27z' }));
+  return svg;
+}
 function oiseau(teinte) {
-  const forme = (nom, traits, classe) => {
-    const f = document.createElementNS('http://www.w3.org/2000/svg', nom);
-    Object.entries(traits).forEach(([cle, valeur]) => f.setAttribute(cle, valeur));
-    if (classe) f.setAttribute('class', classe);
-    return f;
-  };
   const svg = forme('svg', { viewBox: '0 0 34 30' }, 'oiseau');
   svg.style.setProperty('--c', teinte);
   svg.append(
@@ -394,20 +398,30 @@ function oiseau(teinte) {
   return svg;
 }
 
-/** Montre les oiseaux dans cette zone si l'attente dure. Rend la fonction qui les renvoie ; avec « vrai », ils s'envolent. */
-function patienter(zone, classe, phrases) {
+/** Montre les oiseaux si l'attente dure : en plein écran (« pleine »), ou au milieu d'une saisie. Rend de quoi les
+ *  renvoyer ; avec « vrai », ils s'envolent. En plein écran, une touche les écarte dès qu'il y a un agenda à lire. */
+function patienter(zone, classe, phrases, delai = 350) {
+  const pleine = classe === 'pleine';
   const boite = el('div', 'patience ' + classe), fil = el('div', 'fil'), mots = el('p', '', phrases[0]);
   boite.setAttribute('role', 'status');
   const teintes = donnees ? personnes().slice(0, 5).map(couleur) : [];
   fil.append(...(teintes.length > 1 ? teintes : ['var(--g9)', 'var(--g10)', 'var(--g3)', 'var(--g4)']).map(oiseau));
   fil.setAttribute('aria-hidden', 'true');
+  if (pleine) {
+    const ciel = el('div', 'ciel');
+    ciel.setAttribute('aria-hidden', 'true');
+    ciel.append(el('i', 'astre'), nuage(), nuage(), nuage());
+    boite.append(ciel);
+    boite.onclick = () => { if (donnees) boite.remove(); };
+  }
   boite.append(fil, mots);
   let n = 0, suite;
-  const debut = setTimeout(() => {
-    if (document.querySelector('.patience.' + classe)) return; // ils sont déjà là
+  const montrerOiseaux = () => {
+    if (document.querySelector('.patience.' + classe) || (pleine && document.querySelector('dialog[open]'))) return; // déjà là, ou fiche ouverte
     zone.append(boite);
     suite = setInterval(() => { mots.textContent = phrases[++n % phrases.length]; }, 2600);
-  }, 350);
+  };
+  const debut = setTimeout(montrerOiseaux, delai);
   return reussi => {
     clearTimeout(debut);
     clearInterval(suite);
@@ -498,11 +512,11 @@ function comprendre(recu) {
   };
   const deplacements = recu.deplacements.map(lire);
   const jours = soirees(recu.jours).map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
-    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
+    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|voyage|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
     if (!parti) return true;
-    const mot = sansAccent(parti[1]);
-    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' + (parti[2] ? ' pro' : '') : mot,
-      lieu: e.titre.slice(parti[0].length).trim() || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
+    const mot = sansAccent(parti[1]), suite = e.titre.slice(parti[0].length).trim();
+    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' + (parti[2] ? ' pro' : '') : mot === 'voyage' ? 'en voyage' : mot,
+      lieu: /^(de |d['\u2019]|scolaire)/i.test(suite) ? majuscule(e.titre) : suite || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
     return false;
   }) }));
   deplacements.push(...absents.values());
@@ -560,8 +574,7 @@ async function relire(discret) {
   enCours = true;
   const avant = ecritures;
   $('relire').setAttribute('aria-busy', 'true');
-  const premiere = !donnees;
-  const fini = discret ? () => {} : patienter(premiere ? document.querySelector('main') : document.body, premiere ? 'grande' : 'petite', LECTURE);
+  const fini = discret ? () => {} : patienter(document.body, 'pleine', LECTURE);
   let reussi = false;
   try {
     const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(45000) }); // sans limite, une lecture coupée bloquerait les suivantes
@@ -569,7 +582,7 @@ async function relire(discret) {
     if (recu.erreur === 'lien') return demander('Ce lien ne marche plus. Demande le nouveau.');
     if (!recu.jours) throw new Error('Réponse inattendue');
     if (avant !== ecritures) return; // un rendez-vous vient d'être enregistré : cette lecture est déjà dépassée
-    reussi = !premiere;
+    reussi = true;
     recevoir(recu);
   } catch {
     const copie = memoire.lire('copie');
@@ -598,29 +611,40 @@ const deMinutes = m => new Date(m * 60000).toISOString().slice(0, 16).split('T')
 /** Les rendez-vous qui reviennent souvent : une touche remplit le titre et la durée (en minutes, 0 pour la journée). */
 const TYPES = [
   { signe: '🏃', nom: 'Sport', titre: 'sport', duree: 60 },
-  { signe: '💼', nom: 'Déplacement pro', titre: 'déplacement pro', duree: 0 },
   { signe: '✂️', nom: 'Coiffeur', titre: 'coiffeur', duree: 45 },
   { signe: '🧸', nom: 'Nounou', titre: 'nounou', duree: 180, pourPersonne: true },
+  { signe: '💼', nom: 'Déplacement pro', titre: 'déplacement pro', mot: 'déplacement', duree: 0 },
+  { signe: '🧳', nom: 'Voyage', titre: 'voyage', duree: 0 },
 ];
-let type = null; // le type choisi
-let avantType = null; // ce que le formulaire contenait avant lui
+let avantType = null; // ce que le formulaire contenait avant le premier type choisi
 
-/** Une deuxième touche sur le même type l'enlève et rend le formulaire comme il était. */
+/** Le type se lit dans le premier mot du titre : « coiffeur Léo » est un coiffeur. */
+const typeDe = titre => {
+  const mot = (/^[^\p{L}\p{N}]*([\p{L}\p{N}]+)/u.exec(titre.normalize('NFC')) || [])[1];
+  return mot && TYPES.find(t => sansAccent(t.mot || t.titre) === sansAccent(mot));
+};
+
+/** Pour un nouveau rendez-vous, un type remplit aussi la durée et la personne ; en modification, il ne change que le titre.
+ *  Une deuxième touche sur le même type rend le formulaire comme il était. */
 function choisirType(t) {
-  if (!type) avantType = { titre: champ('titre').value, journee: champ('journee').checked, ecart, choisis: [...choisis] };
-  type = type === t ? null : t;
-  champ('titre').value = type ? type.titre : avantType.titre;
-  champ('journee').checked = type ? !type.duree : avantType.journee;
-  ecart = type ? type.duree : avantType.ecart;
-  if (parDefaut) choisis = new Set(type && type.pourPersonne ? [] : avantType.choisis);
+  const titre = champ('titre').value;
+  if (!avantType || !TYPES.some(x => x.titre === titre)) avantType = { titre, journee: champ('journee').checked, ecart, choisis: [...choisis] };
+  const retour = typeDe(titre) === t || typeDe(avantType.titre) === t;
+  champ('titre').value = retour ? avantType.titre : t.titre;
   champ('titre').blur();
   erreurSaisie('');
-  journee();
-  decaler();
-  qui();
+  if (!ouvert.v) {
+    champ('journee').checked = retour ? avantType.journee : !t.duree;
+    ecart = retour ? avantType.ecart : t.duree;
+    if (parDefaut) choisis = new Set(!retour && t.pourPersonne ? [] : avantType.choisis);
+    journee();
+    decaler();
+    qui();
+  }
   types();
 }
 function types() {
+  const type = typeDe(champ('titre').value);
   champ('types').replaceChildren(...TYPES.map(t => {
     const b = el('button', ''), signe = el('span', '', t.signe);
     signe.setAttribute('aria-hidden', 'true');
@@ -656,9 +680,8 @@ function saisir(e) {
   champ('a').value = e.journee ? '10:00' : e.fin.slice(11);
   champ('serie').hidden = !e.serie;
   proposes = [...new Set([...personnes(), ...e.prenoms])];
-  type = null;
+  avantType = null;
   types();
-  champ('types').hidden = Boolean(e.v);
   parDefaut = !e.v;
   qui();
   journee();
@@ -815,6 +838,7 @@ $('ajouter').onclick = nouveau;
 $('rdv').onsubmit = e => { e.preventDefault(); enregistrer(); };
 champ('annuler').onclick = () => $('saisie').close();
 champ('titre').onchange = prendreEtiquettes;
+champ('titre').oninput = types;
 champ('journee').onchange = () => { journee(); mesurer(); };
 champ('du').onchange = champ('de').onchange = decaler;
 champ('au').onchange = champ('a').onchange = mesurer;
@@ -886,9 +910,10 @@ function demarrer(texte) {
   if (!location.hash.includes(cle)) history.replaceState(null, '', '#cle=' + cle);
   $('accueil').hidden = true;
   const copie = memoire.lire('copie');
-  if (copie && montrer(copie)) reprendre();
+  let repris = false;
+  if (copie && montrer(copie)) repris = reprendre();
   else $('titre').textContent = 'Lecture de l\u2019agenda…';
-  relire();
+  relire(repris); // après un changement de version, on a déjà vu les oiseaux
 }
 
 $('relire').onclick = () => { relire(); chercherVersion(); };
@@ -948,13 +973,16 @@ let installation = null; // le service worker, qui sait chercher une nouvelle ve
 let prete = false; // une nouvelle version attend le bon moment
 let geste = -CALME;
 let essai = 0;
+const SPECTACLE = 1800; // les oiseaux restent au moins ce temps-là avant le rechargement
+let leve = null; // l'heure où ils sont apparus
 
 function chercherVersion() { if (installation) installation.update().catch(() => { /* hors ligne : au prochain retour */ }); }
 
 function changerDeVersion() {
   clearTimeout(essai);
   if (!prete || document.querySelector('dialog[open]') || $('collage').value) return;
-  const reste = geste + CALME - performance.now();
+  const enScene = leve !== null && document.querySelector('.patience.pleine');
+  const reste = (enScene ? leve + SPECTACLE : geste + CALME) - performance.now();
   if (reste > 0) { essai = setTimeout(changerDeVersion, reste); return; }
   prete = false;
   const li = scrollY > 0 && [...document.querySelectorAll('.jour')].find(x => x.getBoundingClientRect().bottom > bas());
@@ -968,11 +996,12 @@ function changerDeVersion() {
 function reprendre() {
   let avant = null;
   try { avant = JSON.parse(sessionStorage.getItem('agenda.reprise')); sessionStorage.removeItem('agenda.reprise'); } catch { /* rien à reprendre */ }
-  if (!avant) return;
+  if (!avant) return false;
   history.scrollRestoration = 'manual';
   if (avant.filtre === INCONNU || personnes().includes(avant.filtre)) { filtre = avant.filtre; dessiner(); }
   const li = avant.jour && document.querySelector('.jour[data-jour="' + avant.jour + '"]');
   if (li) scrollTo(0, scrollY + li.getBoundingClientRect().top - bas() - avant.ecart);
+  return true;
 }
 
 ['pointerdown', 'touchmove', 'scroll', 'keydown'].forEach(nom => addEventListener(nom, () => { geste = performance.now(); }, { passive: true }));
@@ -989,9 +1018,11 @@ if ('serviceWorker' in navigator) {
     installation = r;
     r.addEventListener('updatefound', () => {
       const venue = r.installing;
-      if (!venue || !navigator.serviceWorker.controller) return;
-      const fini = patienter(document.body, 'petite', ['L\u2019appli fait peau neuve…']);
-      venue.addEventListener('statechange', () => { if (venue.state === 'activated' || venue.state === 'redundant') fini(); });
+      if (!venue || !navigator.serviceWorker.controller || !donnees) return;
+      const fini = patienter(document.body, 'pleine', ['L\u2019appli fait peau neuve…'], 0);
+      leve = performance.now();
+      // Installée, la page se recharge et les emporte ; si une fiche est ouverte, elle attend sans eux.
+      venue.addEventListener('statechange', () => { if (venue.state === 'redundant') { leve = null; fini(); } });
     });
   }).catch(() => { /* l'appli marche sans, mais pas hors ligne */ });
 }

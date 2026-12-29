@@ -56,12 +56,12 @@ li.bande { grid-column: 2; justify-self: end; position: relative; display: block
 .bande .depart, .bande .retour { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: -.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bande .depart { top: 9px; } .bande .retour { bottom: 9px; }
 .quand, .bout { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
-.quand { padding: 9px 0 7px; white-space: nowrap; }
-.quand .nom { display: inline-block; width: 13px; font-size: 13px; font-weight: 600; }
-.quand b { display: inline-block; min-width: 24px; margin-left: 2px; font-size: 18px; font-variant-numeric: tabular-nums; }
-.quand .mois { display: block; margin-top: 3px; font-size: 12px; }
+/* La lettre et le numéro ont la même hauteur de ligne : leurs milieux tombent en face. */
+.quand { display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 5px 0 3px; line-height: 28px; white-space: nowrap; }
+.quand .nom { width: 13px; font-size: 13px; font-weight: 600; }
+.quand b { width: 28px; font-size: 18px; font-variant-numeric: tabular-nums; }
 /* Aujourd'hui : le numéro dans une pastille. */
-.auj .quand b { margin: -3px -2px -3px 0; padding: 3px 0; min-width: 28px; border-radius: 14px; background: var(--sur); color: var(--maison); }
+.auj .quand b { height: 28px; border-radius: 50%; background: var(--sur); color: var(--maison); }
 .suite { min-width: 0; min-height: 38px; padding: 2px 0; border-top: 1px solid var(--trait); }
 .semaine + .jour .suite, .bascule + .jour .suite, .jour:not(.we) + .we .suite { border-top-color: transparent; }
 /* Une semaine = un bloc : un titre, cinq jours, puis le week-end sur fond teinté. */
@@ -109,9 +109,9 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 /* Créer ou modifier. Posé en haut de l'écran : le clavier du téléphone ne cache pas les premiers champs. */
 .saisie { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 16px 18px; overflow: auto; overscroll-behavior: contain; }
 .saisie h2 { margin: 0 0 10px; outline: 0; }
-.types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
-.types button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
-  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.15; text-align: left; cursor: pointer; }
+.types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
 .types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
 .types span { font-size: 18px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
@@ -139,26 +139,35 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .neuf { animation: neuf 2.4s ease-out; }
 @keyframes neuf { 0%, 40% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
 
-/* Pour patienter : une famille d'oiseaux sur un fil. Petite en bas à gauche, au milieu pendant un enregistrement, grande à la première ouverture. */
-.patience { pointer-events: none; text-align: center; animation: arrive .35s ease-out; }
-.patience p { margin: 7px 0 0; font-size: 13px; line-height: 1.2; white-space: nowrap; }
-.petite, .milieu { position: fixed; z-index: 3; padding: 14px 14px 9px; border-radius: 16px; background: var(--carte); color: var(--encre); box-shadow: 0 4px 16px rgb(0 0 0 / .22), inset 0 0 0 1px var(--trait); }
-.petite { left: max(12px, calc(50% - 364px)); bottom: calc(20px + env(safe-area-inset-bottom)); }
-.milieu { left: 50%; top: 38%; translate: -50% 0; padding: 22px 24px 14px; }
-.grande { padding: 22vh 0 0; }
-.fil { display: flex; justify-content: center; gap: 5px; width: max-content; margin: 0 auto; padding: 0 10px; border-bottom: 2px solid var(--doux); border-radius: 2px; }
-.oiseau { display: block; width: 30px; height: 27px; overflow: visible; transform-origin: 50% 100%; animation: sautille 1.3s ease-in-out infinite; }
-.milieu .oiseau { width: 40px; height: 36px; } .grande .oiseau { width: 52px; height: 46px; } .grande p { margin-top: 16px; font-size: 16px; color: var(--doux); }
+/* Pour patienter : une famille d'oiseaux sur un fil. En plein écran dans le ciel, ou au milieu pendant un enregistrement. */
+.patience p { margin: 7px 0 0; font-size: 13px; line-height: 1.2; }
+.milieu { position: fixed; z-index: 3; left: 50%; top: 38%; translate: -50% 0; padding: 22px 24px 14px; border-radius: 16px; background: var(--carte); color: var(--encre);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .22), inset 0 0 0 1px var(--trait); text-align: center; white-space: nowrap; pointer-events: none; animation: arrive .35s ease-out; }
+.pleine { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; overflow: hidden; touch-action: none; text-align: center;
+  background: linear-gradient(var(--ciel1), var(--ciel2) 62%, var(--ciel3)); color: var(--encre); animation: parait .3s ease-out; }
+.pleine { --ciel1: #a9d4f7; --ciel2: #e3f1fb; --ciel3: #fff0d2; --astre: #ffd35c; --nuage: #fff; }
+@media (prefers-color-scheme: dark) { .pleine { --ciel1: #0b1420; --ciel2: #1b2f45; --ciel3: #3a4560; --astre: #f4e6b8; --nuage: #ffffff1c; } }
+.pleine p { position: relative; margin: 26px 20px 12vh; font-size: 20px; font-weight: 600; }
+.fil { position: relative; display: flex; justify-content: center; gap: 5px; border-bottom: 2px solid var(--doux); }
+.pleine .fil { gap: 8px; border-bottom: 3px solid var(--encre); }
+.astre { position: absolute; top: 13%; right: 14%; width: 78px; height: 78px; border-radius: 50%; background: var(--astre); box-shadow: 0 0 0 16px color-mix(in srgb, var(--astre) 28%, transparent); }
+.nuage { position: absolute; left: 0; top: 11%; width: 130px; overflow: visible; fill: var(--nuage); animation: flotte 26s linear -9s infinite; }
+.nuage:nth-of-type(2) { top: 27%; width: 86px; animation-duration: 38s; animation-delay: -27s; } .nuage:nth-of-type(3) { top: 74%; width: 160px; animation-duration: 32s; animation-delay: -16s; }
+.oiseau { display: block; width: 40px; height: 36px; overflow: visible; transform-origin: 50% 100%; animation: sautille 1.3s ease-in-out infinite; }
+.pleine .oiseau { width: 62px; height: 55px; }
 .oiseau:nth-child(2) { animation-delay: .16s; } .oiseau:nth-child(3) { animation-delay: .32s; } .oiseau:nth-child(4) { animation-delay: .48s; } .oiseau:nth-child(5) { animation-delay: .64s; }
 .oiseau .corps { fill: var(--c); } .oiseau .oeil { fill: var(--sur-rond); } .oiseau .bec { fill: #f0a72e; }
 .oiseau .pattes { fill: none; stroke: #f0a72e; stroke-width: 2; stroke-linecap: round; }
 .oiseau .aile { fill: var(--sur-rond); opacity: .5; transform-box: fill-box; transform-origin: 50% 0; animation: bat 1.3s ease-in-out infinite; animation-delay: inherit; }
-.envol .oiseau { animation: envole .9s ease-in both; } .envol .aile { animation-duration: .18s; }
+.envol { animation: disparait .4s ease-in .55s both; } .envol .oiseau { animation: envole .9s ease-in both; } .envol .aile { animation-duration: .18s; }
 .envol .oiseau:nth-child(2) { animation-delay: .06s; } .envol .oiseau:nth-child(3) { animation-delay: .12s; } .envol .oiseau:nth-child(4) { animation-delay: .18s; } .envol .oiseau:nth-child(5) { animation-delay: .24s; }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 @keyframes sautille { 0%, 55%, 100% { transform: none; } 8% { transform: scale(1.12, .84); } 26% { transform: translateY(-11px) scale(.95, 1.06) rotate(-6deg); } 44% { transform: scale(1.1, .87); } }
 @keyframes bat { 0%, 55%, 100% { transform: none; } 18%, 34% { transform: scaleY(-.9); } 26% { transform: scaleY(.6); } }
-@keyframes envole { 20% { transform: scale(1.12, .84); } to { transform: translate(90px, -150px) rotate(-14deg) scale(.7); opacity: 0; } }
+@keyframes envole { 20% { transform: scale(1.12, .84); } to { transform: translate(46vw, -62vh) rotate(-14deg) scale(.6); } }
+@keyframes parait { from { opacity: 0; } }
+@keyframes disparait { to { opacity: 0; } }
+@keyframes flotte { from { transform: translateX(-170px); } to { transform: translateX(max(100vw, 400px)); } }
 @media (prefers-reduced-motion: reduce) { .patience, .patience * { animation: none !important; } }
 
 /* Qui utilise cet appareil : demandé une fois, rappelé tout en bas de la liste. */
