@@ -287,11 +287,12 @@ function ligne(e, jour) {
 
 /** Quelqu'un vient à la maison : ni un rendez-vous, ni un membre de la famille, donc un style à part. */
 function visite(e, jour) {
-  const b = el('button', 'visite');
+  const menage = signeVu(e) === '🧹'; // le balai suffit : le reste n'est que dit aux lecteurs d'écran, et écrit dans la fiche
+  const b = el('button', menage ? 'visite balai' : 'visite');
   b.type = 'button';
   b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
-  b.append(signeVu(e) ? silhouette(leType(signeVu(e))) : icone(MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
+  b.append(signeVu(e) ? silhouette(leType(signeVu(e))) : icone(MAISON), el('span', menage ? 'h' : 'quoi', menage && !e.saisi ? 'Ménage, ' + e.titre + ' ' : e.titre + ' '), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
   return b;
 }
 

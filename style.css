@@ -84,6 +84,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
   background: var(--visite); color: var(--sur); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; }
 .visite.route { background: var(--route); padding-left: 3px; }
 .visite svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+.visite.balai { justify-content: center; width: 44px; padding: 2px 0; }
 .visite .quoi { flex: 1 0 auto; font-weight: 600; }
 .bout { padding: 7px 0; font-size: 13px; font-weight: 600; }
 .bascule p { margin: 0; padding: 5px 0; font-weight: 600; color: var(--maison-t); }
