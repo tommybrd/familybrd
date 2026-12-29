@@ -108,8 +108,8 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .saisie { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 16px 18px; overflow: auto; overscroll-behavior: contain; }
 .saisie h2 { margin: 0 0 10px; outline: 0; }
 .types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
-  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
+.types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 5px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
 .types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
 .types .type { width: 20px; height: 19px; }
 .fiche h2 .type { width: 26px; height: 24px; margin-right: 8px; vertical-align: -4px; }
