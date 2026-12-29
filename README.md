@@ -1,4 +1,4 @@
-# familybrd
+# FamilyBrd
 
 Appli installable (PWA) pour consulter et tenir l'agenda de la famille : https://tommybrd.github.io/familybrd/
 

@@ -593,7 +593,7 @@ function demander(erreur) {
   memoire.oublier('cle');
   memoire.oublier('copie');
   avis('');
-  $('titre').textContent = 'Agenda familial';
+  $('titre').textContent = 'FamilyBrd';
   history.replaceState(null, '', location.pathname);
   $('liste').replaceChildren();
   $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = true;
