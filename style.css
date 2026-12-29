@@ -51,7 +51,7 @@ button:focus-visible, a:focus-visible, .colle:focus-visible { outline: 3px solid
 ol { display: grid; grid-template-columns: minmax(0, 1fr) auto; list-style: none; margin: 0; padding: 12px 0 110px; }
 li { display: grid; grid-column: 1 / -1; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; }
 li.bande { grid-column: 2; justify-self: end; position: relative; display: block; width: 44px; padding: 10px 0 0; border-radius: 10px; }
-.bande.route { background: var(--route); color: var(--sur); pointer-events: none; }
+.bande.route { background: var(--route); color: var(--sur); cursor: pointer; }
 .bande.long { background: var(--carte); box-shadow: inset 0 0 0 1px var(--trait); cursor: pointer; }
 .bande.part { padding-top: 30px; }
 .bande .colle { position: sticky; top: calc(var(--bas, 180px) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; }
@@ -93,7 +93,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 /* Un passage à la maison : une bande menthe, fine, avec un balai. La même en jaune pour une absence d'un jour. */
 .visite { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin: 3px 0; padding: 2px 9px 2px 8px; border: 0; border-radius: 8px;
   background: var(--visite); color: var(--sur); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; }
-.visite.route { background: var(--route); cursor: auto; padding-left: 3px; }
+.visite.route { background: var(--route); padding-left: 3px; }
 .visite svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
 .visite .quoi { flex: 1 0 auto; font-weight: 600; }
 .visite .h { flex: 0 1 auto; text-align: right; font-variant-numeric: tabular-nums; }
@@ -101,14 +101,44 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .bascule p { margin: 0; padding: 5px 0; font-weight: 600; color: var(--maison-t); }
 
 .ajouter { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 3;
-  min-height: 50px; display: flex; align-items: center; padding: 0 20px; border-radius: 25px;
-  background: var(--encre); color: var(--fond); font-weight: 600; text-decoration: none; box-shadow: 0 4px 16px rgb(0 0 0 / .22); }
+  min-height: 50px; padding: 0 20px; border: 0; border-radius: 25px; font: inherit;
+  background: var(--encre); color: var(--fond); font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgb(0 0 0 / .22); }
 
 .fiche { width: min(420px, calc(100% - 32px)); padding: 20px; border: 0; border-radius: 16px; background: var(--carte); color: var(--encre); }
 .fiche::backdrop { background: rgb(0 0 0 / .45); }
 .fiche h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
 .fiche p { margin: 0 0 6px; } .fiche p:empty { display: none; }
-.fiche button { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 10px; background: var(--encre); color: var(--fond); font: inherit; font-weight: 600; cursor: pointer; }
+.fiche .deux { display: flex; gap: 8px; margin-top: 16px; }
+.fiche .deux button, .danger { flex: 1; min-height: 48px; border: 0; border-radius: 10px; background: var(--encre); color: var(--fond); font: inherit; font-weight: 600; cursor: pointer; }
+.fiche .deux .second { background: var(--we); color: var(--encre); box-shadow: inset 0 0 0 1px var(--trait-we); }
+
+/* Créer ou modifier. Posé en haut de l'écran : le clavier du téléphone ne cache pas les premiers champs. */
+.saisie { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 16px 18px; overflow: auto; overscroll-behavior: contain; }
+.saisie h2 { margin: 0 0 10px; outline: 0; }
+.saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
+.saisie legend span { color: var(--encre); font-weight: 600; }
+.saisie input:not([type="checkbox"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;
+  border: 1px solid var(--trait-we); border-radius: 10px; background: var(--fond); color: var(--encre); font: inherit; text-align: left; }
+.saisie input:focus-visible { outline: 2px solid var(--papa-t); outline-offset: 0; }
+.saisie input::-webkit-date-and-time-value { text-align: left; }
+.saisie fieldset { min-width: 0; margin: 0 0 6px; padding: 0; border: 0; }
+.choix { display: flex; gap: 6px; margin: 3px 0 0 -4px; }
+.choix button { padding: 4px; border: 0; background: none; font: inherit; cursor: pointer; }
+.choix span { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 13px; font-weight: 700; line-height: 1; }
+.choix button[aria-pressed="true"] span { background: var(--c); color: var(--sur-rond); }
+.saisie .coche { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--encre); font-size: 16px; }
+.coche input { width: 22px; height: 22px; margin: 0; accent-color: var(--papa-t); }
+.quand2 { display: grid; grid-template-columns: 46px minmax(0, 1fr) 104px; align-items: center; gap: 8px; margin: 2px 0 12px; }
+.saisie .quand2 input { margin: 0; }
+.quand2:has([type="time"][hidden]) { grid-template-columns: 46px minmax(0, 1fr); }
+.fiche .note, .saisie .erreur { margin: 0 0 8px; font-size: 14px; }
+.fiche .note { color: var(--doux); } .saisie .erreur { color: var(--maman-t); font-weight: 600; }
+.saisie .deux { margin-top: 4px; }
+.danger { width: 100%; margin-top: 8px; background: none; color: var(--maman-t); }
+.danger.sur { background: var(--maman-t); color: var(--carte); }
+.saisie button:disabled { opacity: .55; }
+.neuf { animation: neuf 2.4s ease-out; }
+@keyframes neuf { 0%, 40% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
 
 /* Écran affiché quand l'appli ne connaît pas encore le lien de la famille. */
 .accueil { padding: 32px 0; }

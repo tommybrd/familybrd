@@ -41,13 +41,43 @@
   </section>
   <ol id="liste"></ol>
 </main>
-<a class="ajouter" id="ajouter" target="_blank" rel="noopener" hidden>Ajouter</a>
+<button class="ajouter" id="ajouter" type="button" hidden>Ajouter</button>
 <dialog class="fiche" id="fiche" aria-labelledby="fiche-titre">
   <h2 id="fiche-titre"></h2>
   <p id="fiche-qui"></p>
   <p id="fiche-quand"></p>
   <p id="fiche-lieu"></p>
-  <button id="fiche-fermer" type="button">Fermer</button>
+  <div class="deux">
+    <button class="second" id="fiche-modifier" type="button">Modifier</button>
+    <button id="fiche-fermer" type="button">Fermer</button>
+  </div>
+</dialog>
+<dialog class="fiche saisie" id="saisie" aria-labelledby="saisie-nom">
+  <form id="rdv" novalidate>
+    <h2 id="saisie-nom" tabindex="-1"></h2>
+    <label for="rdv-titre">Quoi</label>
+    <input id="rdv-titre" type="text" maxlength="500" autocomplete="off" enterkeyhint="done">
+    <fieldset>
+      <legend>Pour <span id="rdv-qui"></span></legend>
+      <div class="choix" id="rdv-prenoms"></div>
+    </fieldset>
+    <label class="coche"><input id="rdv-journee" type="checkbox">Toute la journée</label>
+    <div class="quand2">
+      <label for="rdv-du">Début</label>
+      <input id="rdv-du" type="date"><input id="rdv-de" type="time" aria-label="Heure de début">
+      <label for="rdv-au">Fin</label>
+      <input id="rdv-au" type="date"><input id="rdv-a" type="time" aria-label="Heure de fin">
+    </div>
+    <label for="rdv-lieu">Lieu</label>
+    <input id="rdv-lieu" type="text" maxlength="500" autocomplete="off" enterkeyhint="done">
+    <p class="note" id="rdv-serie">Il se répète : seule cette date change. Pour toute la série, passe par Google Agenda.</p>
+    <p class="erreur" id="rdv-erreur" role="alert"></p>
+    <div class="deux">
+      <button class="second" id="rdv-annuler" type="button">Annuler</button>
+      <button id="rdv-ok" type="submit">Enregistrer</button>
+    </div>
+    <button class="danger" id="rdv-supprimer" type="button"></button>
+  </form>
 </dialog>
 <script src="app.js"></script>
 </body>

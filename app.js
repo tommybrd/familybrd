@@ -54,13 +54,14 @@ function bandeaux() {
     .map(({ d, debut, fin }) => ({
       de: debut < premier ? 0 : rang(debut), a: fin > dernier ? n - 1 : rang(fin), absence: true,
       part: !d.journee && debut >= premier ? heure(d.debut) : '', rentre: !d.journee && fin <= dernier ? heure(d.fin) : '',
-      prenoms: d.prenoms, texte: d.lieu || majuscule(d.etat || 'en déplacement'),
+      prenoms: d.prenoms, texte: d.lieu || majuscule(d.etat || 'en déplacement'), ouvrir: () => ouvrirAbsence(d),
     }));
   const evenements = longs().map(l => ({
     de: l.de, a: l.a, jours: l.jours, prenoms: l.jours[0].prenoms, texte: l.jours[0].titre,
     part: (/^Dès (.+)/.exec(l.jours[0].horaire) || [])[1] || '',
     rentre: (/^Jusqu.à (.+)/.exec(l.jours[l.jours.length - 1].horaire) || [])[1] || '',
   }));
+  evenements.forEach(b => { b.ouvrir = () => ouvrir(b.jours[0], donnees.jours[b.a].date, b); });
   const occupe = []; // dernier jour pris dans chaque colonne
   return [...absences, ...evenements]
     .sort((x, y) => x.de - y.de || Boolean(y.absence) - Boolean(x.absence) || y.a - x.a)
@@ -78,7 +79,9 @@ function poserBandeau(b, lignes, ligneDuJour) {
   const de = ligneDuJour[b.de], a = ligneDuJour[b.a];
   if (b.de === b.a) {
     // Un bandeau vertical étirerait la ligne.
-    const bande = el('div', 'visite route');
+    const bande = el('button', 'visite route');
+    bande.type = 'button';
+    bande.onclick = b.ouvrir;
     const horaire = b.part && b.rentre ? b.part + ' à ' + b.rentre : b.rentre ? 'retour ' + b.rentre : b.part ? 'dès ' + b.part : '';
     bande.append(ronds(b.prenoms), el('span', 'quoi', b.texte), el('span', 'h', horaire));
     lignes[de - 1].querySelector('.suite').prepend(bande);
@@ -93,11 +96,11 @@ function poserBandeau(b, lignes, ligneDuJour) {
   colle.append(ronds(b.prenoms), texte);
   if (b.jours) {
     texte.style.maxHeight = Math.max(90, (b.a - b.de + 1) * 38 - (b.part ? 30 : 10) - (b.rentre ? 30 : 10) - 30 * b.prenoms.length - 6) + 'px';
-    colle.tabIndex = 0;
-    colle.setAttribute('role', 'button');
-    li.onclick = () => ouvrir(b.jours[0], donnees.jours[b.a].date, b);
-    li.onkeydown = t => { if (t.key === 'Enter' || t.key === ' ') { t.preventDefault(); li.onclick(); } };
   }
+  colle.tabIndex = 0;
+  colle.setAttribute('role', 'button');
+  li.onclick = b.ouvrir;
+  li.onkeydown = t => { if (t.key === 'Enter' || t.key === ' ') { t.preventDefault(); b.ouvrir(); } };
   li.append(colle);
   if (b.rentre) li.append(el('span', 'retour', b.rentre));
   $('liste').append(li);
@@ -215,17 +218,37 @@ function icone(trace) {
   return svg;
 }
 
+const enLettres = d => JOURS_LONGS[semaine(d)].toLowerCase() + ' ' + quantieme(d) + ' ' + MOIS[d.slice(5, 7) - 1];
+
 /** La fiche complète d'un événement : heures de début et de fin, lieu. Avec un bandeau, « jour » est le dernier jour. */
 function ouvrir(e, jour, bandeau) {
-  const enLettres = d => JOURS_LONGS[semaine(d)].toLowerCase() + ' ' + quantieme(d) + ' ' + MOIS[d.slice(5, 7) - 1];
-  $('fiche-titre').textContent = e.maison || e.titre;
-  $('fiche-qui').textContent = e.maison ? e.titre + ', à la maison' : e.prenoms.length ? e.prenoms.join(', ') : 'Toute la famille';
   const quand = bandeau
     ? 'du ' + enLettres(enTexte(e.debut)) + (e.journee ? '' : ', ' + heure(enTexte(e.debut)) + ',') + ' au ' + enLettres(jour) + (bandeau.rentre ? ', ' + bandeau.rentre : '')
     : enLettres(jour) + (e.horaire === 'Journée' ? ', toute la journée' : ', ' + e.horaire.replace(/^[DJ]/, l => l.toLowerCase()));
+  // En journée entière, la fin est le lendemain à minuit.
+  montrerFiche(e.maison || e.titre, e.maison ? e.titre + ', à la maison' : e.prenoms.length ? e.prenoms.join(', ') : 'Toute la famille', quand, e.lieu,
+    e.id && { ...e, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
+}
+
+function ouvrirAbsence(d) {
+  const instant = t => enLettres(t) + (d.journee ? '' : ', ' + heure(t));
+  const unJour = d.debut.slice(0, 10) === d.fin.slice(0, 10);
+  const quand = unJour ? enLettres(d.debut) + (d.journee ? ', toute la journée' : ', ' + heure(d.debut) + ' à ' + heure(d.fin))
+    : 'du ' + instant(d.debut) + (d.journee ? '' : ',') + ' au ' + instant(d.fin);
+  montrerFiche(majuscule(d.etat || 'en déplacement') + (d.lieu ? ' : ' + d.lieu : ''), d.prenoms.join(', '), quand, d.adresse === d.lieu ? '' : d.adresse,
+    d.id && { ...d, lieu: d.adresse });
+}
+
+/** « modifiable » est l'événement tel que le formulaire le lit ; absent si la copie vient d'une ancienne version. */
+function montrerFiche(titre, qui, quand, lieu, modifiable) {
+  $('fiche-titre').textContent = titre;
+  $('fiche-qui').textContent = qui;
   $('fiche-quand').textContent = majuscule(quand);
-  $('fiche-lieu').textContent = e.lieu;
+  $('fiche-lieu').textContent = lieu || '';
+  $('fiche-modifier').hidden = !modifiable;
+  $('fiche-modifier').onclick = () => { $('fiche').close(); saisir(modifiable); };
   $('fiche').showModal();
+  $('fiche-fermer').focus();
 }
 
 /** Un rond par personne, à sa couleur, avec ses trois lettres (réglées dans le programme, côté Google). */
@@ -245,6 +268,7 @@ function ronds(prenoms) {
 function ligne(e, jour) {
   const b = el('button', 'ev');
   b.type = 'button';
+  b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
   b.append(el('span', 'h', e.horaire.split(' à ')[0].replace(/^Dès /, '').replace(/^Jusqu.à /, '\u2192 ')));
   if (e.prenoms.length) b.append(ronds(e.prenoms));
@@ -256,6 +280,7 @@ function ligne(e, jour) {
 function visite(e, jour) {
   const b = el('button', 'visite');
   b.type = 'button';
+  b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
   b.append(icone(/m[ée]nage/i.test(e.maison) ? BALAI : MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
   return b;
@@ -348,6 +373,7 @@ const memoire = {
 let cle = null;
 let derniere = 0;
 let enCours = false;
+let ecritures = 0;
 
 /** Affiche une copie de l'agenda ; les jours passés depuis la lecture sont retirés. */
 function montrer(copie) {
@@ -355,7 +381,6 @@ function montrer(copie) {
   const jours = copie.donnees.jours.filter(j => j.date >= auj);
   if (!jours.length) return false;
   donnees = { ...copie.donnees, jours };
-  $('ajouter').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&src=' + encodeURIComponent(donnees.agenda);
   $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = false;
   $('accueil').hidden = true;
   conseiller();
@@ -368,20 +393,26 @@ function avis(texte) {
   $('avis').hidden = !texte;
 }
 
+function recevoir(recu) {
+  const copie = { le: maintenant(), donnees: recu };
+  memoire.garder('copie', copie);
+  derniere = Date.now();
+  avis('');
+  montrer(copie);
+}
+
 async function relire() {
   if (enCours || !cle) return;
   enCours = true;
+  const avant = ecritures;
   $('relire').setAttribute('aria-busy', 'true');
   try {
     const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store' });
     const recu = await reponse.json();
     if (recu.erreur === 'lien') return demander('Ce lien ne marche plus. Demande le nouveau.');
     if (!recu.jours) throw new Error('Réponse inattendue');
-    const copie = { le: maintenant(), donnees: recu };
-    memoire.garder('copie', copie);
-    derniere = Date.now();
-    avis('');
-    montrer(copie);
+    if (avant !== ecritures) return; // un rendez-vous vient d'être enregistré : cette lecture est déjà dépassée
+    recevoir(recu);
   } catch {
     const copie = memoire.lire('copie');
     const quand = copie && (copie.le.slice(0, 10) === maintenant().slice(0, 10) ? 'à ' + heure(copie.le) : enBref(copie.le) + ' à ' + heure(copie.le));
@@ -391,6 +422,170 @@ async function relire() {
     $('relire').removeAttribute('aria-busy');
   }
 }
+
+// ───────────── Créer, modifier, supprimer ─────────────
+// Le programme Apps Script vérifie tout, écrit dans Google Agenda et renvoie l'agenda à jour.
+
+let ouvert = null; // l'événement en cours de saisie : sans « v » s'il est nouveau
+let choisis = new Set();
+let ecart = 0; // durée en minutes : la fin suit le début
+
+const champ = nom => $('rdv-' + nom);
+const enMinutes = (jour, h) => Date.parse(jour + 'T' + h + 'Z') / 60000;
+const deMinutes = m => new Date(m * 60000).toISOString().slice(0, 16).split('T');
+
+function nouveau() {
+  const auj = maintenant();
+  const jour = affiche || auj.slice(0, 10);
+  const debut = enMinutes(jour, jour === auj.slice(0, 10) ? auj.slice(11, 13) + ':00' : '08:00') + 60; // l'heure qui vient, sinon 9 h
+  const texte = m => deMinutes(m).join(' ');
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
+  saisir({ id, titre: '', prenoms: filtre ? [filtre] : [], journee: false, debut: texte(debut), fin: texte(debut + 60), lieu: '' });
+}
+
+function saisir(e) {
+  ouvert = { id: e.id, v: e.v };
+  choisis = new Set(e.prenoms);
+  $('saisie-nom').textContent = e.v ? 'Modifier' : 'Nouveau rendez-vous';
+  champ('titre').value = e.titre;
+  champ('lieu').value = e.lieu || '';
+  champ('journee').checked = Boolean(e.journee);
+  champ('du').value = e.debut.slice(0, 10);
+  champ('au').value = e.fin.slice(0, 10);
+  champ('de').value = e.journee ? '09:00' : e.debut.slice(11);
+  champ('a').value = e.journee ? '10:00' : e.fin.slice(11);
+  champ('serie').hidden = !e.serie;
+  champ('prenoms').replaceChildren(...donnees.prenoms.map(p => {
+    const b = el('button', '');
+    b.type = 'button';
+    b.style.setProperty('--c', couleur(p));
+    b.append(el('span', '', (donnees.sigles || {})[p] || p.slice(0, 3).toUpperCase()));
+    b.setAttribute('aria-label', p);
+    b.onclick = () => { if (!choisis.delete(p)) choisis.add(p); qui(); };
+    return b;
+  }));
+  qui();
+  journee();
+  mesurer();
+  erreurSaisie('');
+  suppression(false);
+  occupe(false);
+  $('saisie').showModal();
+  $('saisie').scrollTop = 0;
+  (e.v ? $('saisie-nom') : champ('titre')).focus();
+}
+
+function qui() {
+  const liste = donnees.prenoms.filter(p => choisis.has(p));
+  champ('qui').textContent = liste.length ? liste.join(', ') : 'toute la famille';
+  [...champ('prenoms').children].forEach(b => b.setAttribute('aria-pressed', String(choisis.has(b.getAttribute('aria-label')))));
+}
+function journee() { champ('de').hidden = champ('a').hidden = champ('journee').checked; }
+
+const bornes = () => champ('journee').checked ? ['00:00', '00:00'] : [champ('de').value, champ('a').value];
+const complet = () => champ('du').value && champ('au').value && bornes().every(Boolean);
+function mesurer() {
+  if (!complet()) return;
+  const [de, a] = bornes();
+  const duree = enMinutes(champ('au').value, a) - enMinutes(champ('du').value, de);
+  if (duree >= 0) ecart = duree;
+}
+function decaler() {
+  if (!champ('du').value || !bornes()[0]) return;
+  const [jour, h] = deMinutes(enMinutes(champ('du').value, bornes()[0]) + ecart);
+  champ('au').value = jour;
+  if (!champ('journee').checked) champ('a').value = h;
+}
+
+function erreurSaisie(texte) { champ('erreur').textContent = texte; }
+function occupe(oui) {
+  $('saisie').setAttribute('aria-busy', String(oui));
+  $('rdv').querySelectorAll('button, input').forEach(b => { b.disabled = oui; });
+  champ('ok').textContent = oui ? 'Un instant…' : 'Enregistrer';
+}
+/** Supprimer demande deux touches : la première prévient, la deuxième supprime. */
+function suppression(prevenu) {
+  const b = champ('supprimer');
+  b.hidden = !ouvert.v;
+  b.textContent = prevenu ? 'Oui, supprimer pour de bon' : champ('serie').hidden ? 'Supprimer' : 'Supprimer cette date';
+  b.classList.toggle('sur', prevenu);
+  b.onclick = () => prevenu ? envoyer({ action: 'supprimer', id: ouvert.id, v: ouvert.v }) : suppression(true);
+}
+
+function enregistrer() {
+  const [de, a] = bornes();
+  if (!champ('titre').value.trim()) { erreurSaisie('Écris ce que c\u2019est.'); champ('titre').focus(); return; }
+  if (!complet()) return erreurSaisie('Il manque une date ou une heure.');
+  const duree = enMinutes(champ('au').value, a) - enMinutes(champ('du').value, de);
+  if (duree < 0 || (duree === 0 && !champ('journee').checked)) return erreurSaisie('La fin doit être après le début.');
+  envoyer({
+    action: ouvert.v ? 'modifier' : 'creer', id: ouvert.id, v: ouvert.v,
+    titre: champ('titre').value, prenoms: [...choisis], journee: champ('journee').checked,
+    debut: champ('du').value + ' ' + de, fin: champ('au').value + ' ' + a, lieu: champ('lieu').value,
+  });
+}
+
+async function envoyer(demande) {
+  erreurSaisie('');
+  occupe(true);
+  let recu;
+  try {
+    // Texte simple : le navigateur l'envoie sans demande préalable, qu'Apps Script ne sait pas traiter.
+    const reponse = await fetch(SOURCE, { method: 'POST', body: JSON.stringify({ cle, ...demande }), credentials: 'omit', signal: AbortSignal.timeout(45000) });
+    recu = await reponse.json();
+  } catch { /* pas de réseau, ou réponse illisible : recu reste vide */ }
+  occupe(false);
+  if (!recu) return erreurSaisie('Pas de réponse. Réessaie dans un instant : il ne sera pas en double.');
+  if (recu.erreur === 'lien') { $('saisie').close(); return demander('Ce lien ne marche plus. Demande le nouveau.'); }
+  if (recu.donnees) {
+    ecritures++;
+    recevoir(recu.donnees);
+  }
+  if (recu.ok) {
+    $('saisie').close();
+    return retrouver(demande);
+  }
+  if (recu.erreur === 'absent') return erreurSaisie('Quelqu\u2019un l\u2019a supprimé entre-temps.');
+  if (recu.erreur === 'conflit') {
+    const actuel = [...recu.donnees.deplacements, ...recu.donnees.jours.flatMap(j => j.evenements)].find(e => e.id === demande.id);
+    if (!actuel) return erreurSaisie('Quelqu\u2019un l\u2019a changé entre-temps. Ferme et rouvre-le.');
+    ouvert.v = actuel.v;
+    suppression(false);
+    const debut = typeof actuel.debut === 'number' ? enTexte(actuel.debut) : actuel.debut;
+    return erreurSaisie('Quelqu\u2019un vient de le changer : « ' + actuel.titre + ' », ' + enBref(debut) + (actuel.journee ? '' : ', ' + heure(debut)) + '. Enregistre encore pour garder ta version.');
+  }
+  erreurSaisie(recu.message || 'L\u2019agenda n\u2019a pas répondu. Réessaie dans un instant.');
+}
+
+/** Après l'enregistrement : on va au bon jour, et le rendez-vous s'éclaire un instant. */
+function retrouver(demande) {
+  if (demande.action === 'supprimer') return dire('Supprimé.');
+  if (filtre && demande.prenoms.length && !demande.prenoms.includes(filtre)) { filtre = null; dessiner(); }
+  const jour = demande.debut.slice(0, 10);
+  const li = document.querySelector('[data-jour="' + (jour < donnees.jours[0].date ? donnees.jours[0].date : jour) + '"]');
+  const visible = li && demande.fin.slice(0, 10) >= donnees.jours[0].date;
+  if (!visible) return dire('Enregistré, mais hors des dates affichées ici.');
+  const place = li.getBoundingClientRect();
+  if (place.top < bas() || place.bottom > innerHeight - 90) aller(li, li === document.querySelector('.jour'));
+  const ligneNeuve = [...li.querySelectorAll('[data-id]')].find(b => b.dataset.id === demande.id);
+  if (ligneNeuve) ligneNeuve.classList.add('neuf');
+  dire('Enregistré.');
+}
+
+let silence = 0;
+function dire(texte) {
+  avis(texte);
+  clearTimeout(silence);
+  silence = setTimeout(() => { if ($('avis').textContent === texte) avis(''); }, 4000);
+}
+
+$('ajouter').onclick = nouveau;
+$('rdv').onsubmit = e => { e.preventDefault(); enregistrer(); };
+champ('annuler').onclick = () => $('saisie').close();
+champ('journee').onchange = () => { journee(); mesurer(); };
+champ('du').onchange = champ('de').onchange = decaler;
+champ('au').onchange = champ('a').onchange = mesurer;
+$('saisie').oncancel = e => { if ($('saisie').getAttribute('aria-busy') === 'true') e.preventDefault(); };
 
 /** Demande le lien de la famille : premier lancement, ou lien remplacé. */
 function demander(erreur) {
@@ -471,7 +666,7 @@ if ('serviceWorker' in navigator) {
   // Une nouvelle version vient d'arriver : on l'affiche tout de suite, mais seulement si l'appli vient de s'ouvrir.
   let dejaLa = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (dejaLa && performance.now() < 15000 && !$('fiche').open) location.reload();
+    if (dejaLa && performance.now() < 15000 && !$('fiche').open && !$('saisie').open) location.reload();
     dejaLa = true;
   });
   navigator.serviceWorker.register('sw.js').catch(() => { /* l'appli marche sans, mais pas hors ligne */ });
