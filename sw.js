@@ -1,7 +1,7 @@
 // La coquille de l'appli est gardée sur l'appareil : elle s'ouvre tout de suite, même sans réseau.
 // L'agenda lui-même n'est pas géré ici : app.js garde sa dernière copie.
 // La version est calculée par version.sh avant chaque publication : tous les fichiers changent alors ensemble.
-const CACHE = 'agenda-2817757e41';
+const CACHE = 'agenda-0a7a6fc393';
 const COQUILLE = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 
 // « ?v= » : GitHub ne peut pas répondre avec l'ancien fichier gardé dans ses relais.

@@ -641,7 +641,7 @@ function types() {
     return b;
   }));
   const choisi = leType(ouvert.signe);
-  champ('details').hidden = Boolean((choisi && choisi.seul) || ouvert.menage);
+  champ('details').hidden = Boolean(choisi && choisi.seul);
   champ('titre').placeholder = choisi ? choisi.nom : ''; // sans titre, c'est le nom du type qui sera écrit
 }
 
@@ -656,10 +656,11 @@ function nouveau() {
 }
 
 function saisir(e) {
-  ouvert = { id: e.id, v: e.v, signe: e.signe || '', menage: Boolean(e.maison && !e.saisi) };
+  const type = leType(signeVu(e)), seul = Boolean(type && type.seul);
+  ouvert = { id: e.id, v: e.v, signe: seul ? type.signe : e.signe || '', seul };
   choisis = new Set(e.prenoms);
   $('saisie-nom').textContent = e.v ? 'Modifier' : 'Nouveau rendez-vous';
-  champ('titre').value = e.titre;
+  champ('titre').value = seul && e.titre.toLowerCase() === type.nom.toLowerCase() ? '' : e.titre; // vide si on change de type : « ménage » n'irait plus
   champ('lieu').value = e.lieu || '';
   champ('journee').checked = Boolean(e.journee);
   champ('du').value = e.debut.slice(0, 10);
@@ -669,7 +670,6 @@ function saisir(e) {
   champ('serie').hidden = !e.serie;
   proposes = [...new Set([...personnes(), ...e.prenoms])];
   types();
-  champ('types').hidden = ouvert.menage; // le programme range lui-même le titre du ménage
   parDefaut = !e.v;
   qui();
   journee();
@@ -755,7 +755,7 @@ function suppression(prevenu) {
 function enregistrer() {
   prendreEtiquettes();
   const [de, a] = bornes(), type = leType(ouvert.signe), seul = Boolean(type && type.seul);
-  if (seul) champ('titre').value = type.nom.toLowerCase();
+  if (seul && !(ouvert.seul && champ('titre').value.trim())) champ('titre').value = type.nom.toLowerCase();
   if (!champ('titre').value.trim()) champ('titre').value = champ('titre').placeholder;
   if (!champ('titre').value.trim()) { erreurSaisie('Écris ce que c\u2019est.'); champ('titre').focus(); return; }
   if (!complet()) return erreurSaisie('Il manque une date ou une heure.');
@@ -763,7 +763,7 @@ function enregistrer() {
   if (duree < 0 || (duree === 0 && !champ('journee').checked)) return erreurSaisie('La fin doit être après le début.');
   envoyer({
     action: ouvert.v ? 'modifier' : 'creer', id: ouvert.id, v: ouvert.v,
-    signe: ouvert.signe, titre: champ('titre').value, prenoms: seul ? [] : [...choisis], journee: champ('journee').checked,
+    signe: ouvert.signe, titre: champ('titre').value, prenoms: seul && !ouvert.seul ? [] : [...choisis], journee: champ('journee').checked,
     debut: champ('du').value + ' ' + de, fin: champ('au').value + ' ' + a, lieu: champ('lieu').value,
   });
 }
