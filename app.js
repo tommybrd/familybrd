@@ -159,7 +159,7 @@ function filtres() {
   const inconnus = donnees.jours.some(j => j.evenements.some(e => !e.maison && !e.prenoms.length));
   if (filtre === INCONNU && !inconnus) filtre = null;
   zone.replaceChildren(...[null, ...personnes(), ...(inconnus ? [INCONNU] : [])].map(p => {
-    const b = el('button', '', p === null ? 'Tous' : p);
+    const b = el('button', '', p === null ? 'Tous' : p === moi ? 'Moi' : p);
     b.type = 'button';
     if (p) b.style.setProperty('--c', couleur(p));
     b.setAttribute('aria-pressed', String(filtre === p));
