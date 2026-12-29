@@ -51,7 +51,7 @@ li.bande { grid-column: 2; justify-self: end; position: relative; display: block
 .bande .texte { writing-mode: vertical-rl; font-weight: 600; font-size: 15px; line-height: 20px; white-space: nowrap; }
 .bande.long .texte { max-width: 36px; overflow: hidden; font-weight: 400; font-size: 14px; line-height: 18px; white-space: normal; }
 .bande .ronds { flex-direction: column; }
-.quand, .bout { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
+.quand { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
 /* La lettre et le numéro ont la même hauteur de ligne : leurs milieux tombent en face. */
 .quand { display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 5px 0 3px; line-height: 28px; white-space: nowrap; }
 .quand .nom { width: 13px; font-size: 13px; font-weight: 600; }
@@ -59,16 +59,19 @@ li.bande { grid-column: 2; justify-self: end; position: relative; display: block
 /* Aujourd'hui : le numéro dans une pastille. */
 .auj .quand b { height: 28px; border-radius: 50%; background: var(--sur); color: var(--maison); }
 .suite { min-width: 0; min-height: 38px; padding: 2px 0; border-top: 1px solid var(--trait); }
-.semaine + .jour .suite, .bascule + .jour .suite { border-top-color: transparent; }
+.semaine + .jour .suite { border-top-color: transparent; }
 /* Une semaine = un bloc de sept jours, sous un titre ou un simple espace. */
 li.semaine { display: block; padding: 20px 0 7px; } li.semaine:empty { padding: 16px 0 0; }
 li.semaine:first-child { padding-top: 0; }
 .semaine h2 { margin: 0; font-size: 17px; line-height: 1.25; letter-spacing: -.01em; }
 .semaine + li, .semaine + li .quand { border-top-left-radius: 10px; }
 .semaine + li .quand { border-top-right-radius: 10px; }
-li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10px 10px; }
+li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 .papa { --maison: var(--papa); --maison-t: var(--papa-t); } .maman { --maison: var(--maman); --maison-t: var(--maman-t); } .sans { --maison: var(--trait); }
-.sans .quand, .sans .bout { color: var(--encre); }
+.sans .quand { color: var(--encre); }
+/* Les enfants changent de maison ce jour-là : le bas du ruban prend la couleur de la suivante. */
+.vers-papa { --apres: var(--papa); } .vers-maman { --apres: var(--maman); }
+.vers-papa .quand, .vers-maman .quand { padding-bottom: 13px; background: linear-gradient(to top, var(--apres) 11px, var(--maison) 11px); }
 
 .ev { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 3px 0;
   border: 0; background: none; color: var(--encre); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
@@ -84,10 +87,10 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
   background: var(--visite); color: var(--sur); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; }
 .visite.route { background: var(--route); padding-left: 3px; }
 .visite svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
-.visite.balai { justify-content: center; width: 44px; padding: 2px 0; }
+/* Le ménage : juste le balai, à la couleur du texte. */
+.visite.balai { justify-content: flex-start; width: 44px; padding: 2px 0 2px 3px; background: none; color: var(--encre); }
+.visite.balai svg { width: 26px; height: 26px; }
 .visite .quoi { flex: 1 0 auto; font-weight: 600; }
-.bout { padding: 7px 0; font-size: 13px; font-weight: 600; }
-.bascule p { margin: 0; padding: 5px 0; font-weight: 600; color: var(--maison-t); }
 
 .ajouter { position: fixed; right: max(16px, calc(50% - 364px)); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 3;
   min-height: 50px; padding: 0 20px; border: 0; border-radius: 25px; font: inherit;

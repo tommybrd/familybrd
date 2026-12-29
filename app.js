@@ -165,7 +165,7 @@ const debutsDeMois = () => [...document.querySelectorAll('[data-mois]')];
 function raccourcis() {
   $('raccourcis').replaceChildren(...debutsDeMois().map((li, i) => {
     const m = li.dataset.mois;
-    const b = el('button', '', COURTS[m.slice(5) - 1] + (i && m.endsWith('-01') ? ' ' + m.slice(0, 4) : ''));
+    const b = el('button', '', COURTS[m.slice(5) - 1]);
     b.type = 'button';
     b.dataset.vers = m;
     b.onclick = () => aller(debutsDeMois().find(x => x.dataset.mois === m), i === 0);
@@ -330,13 +330,15 @@ function dessiner() {
     const titre = i === 0 || jour === 1 ? titreDeSemaine(i) : null;
     if (titre) poser(titre);
 
-    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : ''));
+    // Le jour où les enfants changent de maison, le bas du ruban prend déjà la couleur de la suivante.
+    const change = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date), ensuite = change ? maisonDe(change) : maison;
+    const li = el('li', 'jour ' + maison + (ensuite === maison ? '' : ' vers-' + ensuite) + (i === 0 ? ' auj' : ''));
     li.dataset.jour = j.date;
     if (mois !== moisCourant) (titre || li).dataset.mois = mois;
     const quand = el('div', 'quand');
     const nom = el('span', 'nom', JOURS_LONGS[jour][0].toUpperCase());
     nom.setAttribute('role', 'img');
-    nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)));
+    nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)) + (ensuite === maison ? '' : ', puis chez ' + majuscule(ensuite) + ' à ' + heure(change.debut)));
     quand.append(nom, el('b', '', Number(j.date.slice(8))));
     moisCourant = mois;
     const suite = el('div', 'suite');
@@ -345,14 +347,7 @@ function dessiner() {
     li.append(quand, suite);
     poser(li);
     ligneDuJour[i] = lignes.length;
-
-    const c = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date);
-    if (c) {
-      maison = maisonDe(c);
-      const b = el('li', 'bascule ' + maison);
-      b.append(el('div', 'bout', heure(c.debut)), el('p', '', 'Enfants chez ' + (c.chezPapa ? 'Papa' : 'Maman')));
-      poser(b);
-    }
+    maison = ensuite;
   });
   bandes.forEach(b => poserBandeau(b, lignes, ligneDuJour));
 
