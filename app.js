@@ -136,16 +136,7 @@ const gardeA = t => donnees.gardes.find(g => g.debut <= t && g.fin > t);
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
 const maisonDe = g => g ? (g.chezPapa ? 'papa' : 'maman') : 'sans';
 
-// Le titre dit quel jour est affiché en haut de la liste.
-let affiche = null;
-function titrer(jour) {
-  if (affiche === jour) return;
-  affiche = jour;
-  const auj = jour === donnees.jours[0].date;
-  $('titre').textContent = auj
-    ? 'Aujourd\u2019hui, ' + JOURS_LONGS[semaine(jour)].toLowerCase() + ' ' + quantieme(jour) + ' ' + COURTS[jour.slice(5, 7) - 1].toLowerCase()
-    : JOURS_LONGS[semaine(jour)] + ' ' + quantieme(jour) + ' ' + MOIS[jour.slice(5, 7) - 1];
-}
+let affiche = null; // le jour en haut de la liste : « Ajouter » le propose
 
 const concerne = e => !filtre || (filtre === INCONNU ? !e.prenoms.length : e.prenoms.includes(filtre));
 const sigle = p => p === INCONNU ? '?' : p.slice(0, 3).toUpperCase();
@@ -196,7 +187,7 @@ function situer() {
   const vu = mois.filter(li => li.getBoundingClientRect().top <= bas() + 24).pop() || mois[0];
   if (!vu) return;
   const jour = [...document.querySelectorAll('.jour')].find(li => li.getBoundingClientRect().bottom > bas() + 24);
-  if (jour) titrer(jour.dataset.jour);
+  if (jour) affiche = jour.dataset.jour;
   [...$('raccourcis').children].forEach(b => {
     const ici = b.dataset.vers === vu.dataset.mois;
     b.setAttribute('aria-current', String(ici));
@@ -300,26 +291,18 @@ function visite(e, jour) {
   b.type = 'button';
   b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
-  b.append(signeVu(e) ? silhouette(leType(signeVu(e))) : icone(/m[ée]nage/i.test(e.maison) ? BALAI : MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
+  b.append(signeVu(e) ? silhouette(leType(signeVu(e))) : icone(MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
   return b;
 }
 
 $('fiche-fermer').onclick = () => $('fiche').close();
 $('fiche').onclick = e => { if (e.target === $('fiche')) $('fiche').close(); };
 
-/** Un titre par semaine, du lundi au dimanche. Les deux premières ont un nom, plus rapide à lire que des dates. */
+/** Un bloc par semaine, du lundi au dimanche. Les deux premières ont un nom ; ensuite, un simple espace : les dates sont dans le ruban. */
 function titreDeSemaine(i) {
-  const du = donnees.jours[i].date;
-  const reste = (7 - semaine(du)) % 7; // jours jusqu'au dimanche
-  const au = new Date(Date.parse(du + 'T00:00Z') + reste * 864e5).toISOString().slice(0, 10);
-  const memeMois = du.slice(0, 7) === au.slice(0, 7);
-  const dates = du === au ? quantieme(du) + ' ' + MOIS[du.slice(5, 7) - 1]
-    : quantieme(du) + (memeMois ? '' : ' ' + MOIS[du.slice(5, 7) - 1]) + ' au ' + quantieme(au) + ' ' + MOIS[au.slice(5, 7) - 1];
   const nom = i === 0 ? 'Cette semaine' : i <= 7 ? 'Semaine prochaine' : '';
   const li = el('li', 'semaine');
-  const h = el('h2', '', nom || majuscule(dates));
-  if (nom) h.append(el('span', '', dates));
-  li.append(h);
+  if (nom) li.append(el('h2', '', nom));
   return li;
 }
 
@@ -346,7 +329,7 @@ function dessiner() {
     const titre = i === 0 || jour === 1 ? titreDeSemaine(i) : null;
     if (titre) poser(titre);
 
-    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : '') + (jour === 6 || jour === 0 ? ' we' : ''));
+    const li = el('li', 'jour ' + maison + (i === 0 ? ' auj' : ''));
     li.dataset.jour = j.date;
     if (mois !== moisCourant) (titre || li).dataset.mois = mois;
     const quand = el('div', 'quand');
@@ -365,7 +348,7 @@ function dessiner() {
     const c = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date);
     if (c) {
       maison = maisonDe(c);
-      const b = el('li', 'bascule ' + maison + (jour === 6 || jour === 0 ? ' we' : ''));
+      const b = el('li', 'bascule ' + maison);
       b.append(el('div', 'bout', heure(c.debut)), el('p', '', 'Enfants chez ' + (c.chezPapa ? 'Papa' : 'Maman')));
       poser(b);
     }
@@ -470,26 +453,27 @@ function separer(texte, connus) {
  *  Dans l'appli, c'est un dessin à la couleur de la personne, assez large pour ses trois lettres ; « x » et « y » les placent. */
 const TYPES = [
   { signe: '🏃', nom: 'Sport', x: -2, y: 17, dessin: 'M1 4.500C1 3 2.400 2.200 3.600 3c1.800 1.200 4.600 1.200 6.400-.600.900-1 2.300-1 3.200-.100l7.300 7.300c1.600 1.600 3.200 2.300 5.200 2.700 3.500.700 5.800 3 5.800 7v2.200H1ZM1 23.200h30.500V25a3.500 3.500 0 0 1-3.500 3.500H4a3 3 0 0 1-3-3Z' }, // une basket
-  { signe: '✂️', nom: 'Coiffeur', y: 11, dessin: 'M5 3h22a4 4 0 0 1 4 4v19.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.400v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19H8.500v7.500a1.400 1.400 0 0 1-2.800 0V19H3.800v7.500a1.400 1.400 0 0 1-2.800 0V7a4 4 0 0 1 4-4Z' }, // un peigne
+  { signe: '📅', aussi: ['✂️', '🩺', '💅'], nom: 'Rendez-vous', y: 20.5, dessin: 'M7.500 0h1a1.500 1.500 0 0 1 1.500 1.500V3h12V1.500A1.500 1.500 0 0 1 23.500 0h1A1.500 1.500 0 0 1 26 1.500V3h1a4 4 0 0 1 4 4v3.500H1V7a4 4 0 0 1 4-4h1V1.500A1.500 1.500 0 0 1 7.500 0ZM1 12.300h30V25a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4Z' }, // une page de calendrier : coiffeur, ongles, médecin
   { signe: '🧸', nom: 'Nounou', y: 16.5, dessin: 'M6 1a5 5 0 0 1 4.700 3.300 16 16 0 0 1 10.600 0A5 5 0 1 1 28.500 10.400 12.500 12.500 0 0 1 30.500 17C30.500 24 24 29 16 29S1.500 24 1.500 17a12.500 12.500 0 0 1 2-6.600A5 5 0 0 1 6 1Z' }, // une tête d'ourson
   { signe: '💼', nom: 'Déplacement pro', y: 18, dessin: 'M9.500 7V5A4 4 0 0 1 13.500 1h5a4 4 0 0 1 4 4v2H27a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4ZM12.300 7h7.400V5a1.200 1.200 0 0 0-1.200-1.200h-5A1.200 1.200 0 0 0 12.300 5Z' }, // une mallette
-  { signe: '🩺', nom: 'Médical', y: 15, dessin: 'M13 .500h6a3 3 0 0 1 3 3V9h6.500a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H22v5.500a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3V21H3.500a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3H10V3.500a3 3 0 0 1 3-3Z' }, // une croix
-  { signe: '🎉', nom: 'Fête', y: 21.5, dessin: 'M8 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0C6.400 2.200 7 1.400 8 .300ZM16 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0c0-.800.600-1.600 1.600-2.700ZM24 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0c0-.800.600-1.600 1.600-2.700ZM6.700 5.600h2.600V9h5.400V5.600h2.600V9h5.400V5.600h2.600V9H28a3 3 0 0 1 3 3c-2.500 0-2.500 1.500-5 1.500S23.500 12 21 12s-2.500 1.500-5 1.500S13.500 12 11 12s-2.500 1.500-5 1.500S3.500 12 1 12a3 3 0 0 1 3-3h2.700ZM1 13.300c2.500 0 2.500 1.500 5 1.500s2.500-1.500 5-1.500 2.500 1.500 5 1.500 2.500-1.500 5-1.500 2.500 1.500 5 1.500 2.500-1.500 5-1.500V26a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z' }, // un gâteau
+  { signe: '🎉', nom: 'Événement', y: 21.5, dessin: 'M8 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0C6.400 2.200 7 1.400 8 .300ZM16 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0c0-.800.600-1.600 1.600-2.700ZM24 .300c1 1.100 1.600 1.900 1.600 2.700a1.600 1.600 0 0 1-3.200 0c0-.800.600-1.600 1.600-2.700ZM6.700 5.600h2.600V9h5.400V5.600h2.600V9h5.400V5.600h2.600V9H28a3 3 0 0 1 3 3c-2.500 0-2.500 1.500-5 1.500S23.500 12 21 12s-2.500 1.500-5 1.500S13.500 12 11 12s-2.500 1.500-5 1.500S3.500 12 1 12a3 3 0 0 1 3-3h2.700ZM1 13.300c2.500 0 2.500 1.500 5 1.500s2.500-1.500 5-1.500 2.500 1.500 5 1.500 2.500-1.500 5-1.500 2.500 1.500 5 1.500 2.500-1.500 5-1.500V26a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z' }, // un gâteau : fête, sortie, tout ce qui se fête un peu
+  { signe: '🧹', nom: 'Ménage', seul: true, vue: '0 0 24 24', dessin: BALAI }, // quelqu'un vient à la maison : ni titre ni personne
 ];
 const leType = signe => TYPES.find(t => t.signe === signe);
 /** Le type montré : celui qui est choisi, ou celui que dit déjà le premier mot d'une absence ou d'une nounou. */
-const signeVu = e => e.signe || (e.maison === 'Nounou' ? '🧸' : /^en déplacement/.test(e.etat || '') ? '💼' : '');
+const signeVu = e => e.signe || (/m[ée]nage/i.test(e.maison || '') ? '🧹' : e.maison === 'Nounou' ? '🧸' : /^en déplacement/.test(e.etat || '') ? '💼' : '');
 function silhouette(type) {
-  const svg = forme('svg', { viewBox: '0 0 32 30', 'aria-hidden': 'true', 'data-type': type.nom }, 'type');
+  const svg = forme('svg', { viewBox: type.vue || '0 0 32 30', 'aria-hidden': 'true', 'data-type': type.nom }, 'type');
   svg.append(forme('path', { d: type.dessin, 'fill-rule': 'evenodd' }));
   return svg;
 }
-/** « 🏃 judo » devient { signe: '🏃', titre: 'judo' }. Une autre icône reste dans le titre. */
+/** « 🏃 judo » devient { signe: '🏃', titre: 'judo' }. « aussi » : d'autres icônes comptent pour ce type. Le reste demeure dans le titre. */
 function lireSigne(titre) {
-  const t = TYPES.find(x => titre.startsWith(x.signe.replace('\uFE0F', '')));
+  let ecrit = '';
+  const t = TYPES.find(x => (ecrit = [x.signe, ...(x.aussi || [])].map(s => s.replace('\uFE0F', '')).find(s => titre.startsWith(s)) || ''));
   if (!t) return { signe: '', titre };
   // Le téléphone peut y ajouter une couleur de peau, ou en faire une femme ou un homme.
-  return { signe: t.signe, titre: titre.slice(t.signe.replace('\uFE0F', '').length).replace(/^(?:\uFE0F|\p{Emoji_Modifier}|\u200D[\u2640\u2642\u27A1])+/u, '').trim() };
+  return { signe: t.signe, titre: titre.slice(ecrit.length).replace(/^(?:\uFE0F|\p{Emoji_Modifier}|\u200D[\u2640\u2642\u27A1])+/u, '').trim() };
 }
 
 /** Le titre à écrire dans Google Agenda. La garde reste nue : le programme la reconnaît et refuse. */
@@ -534,6 +518,7 @@ function avecLaVeille(recu) {
 
 /** Complète ce que le programme renvoie : personnes, couleurs et absences se lisent dans les titres. */
 const NOUNOU = /^[^\p{L}\p{N}]*nounou(?![\p{L}\p{N}])/iu; // quelqu'un vient à la maison, comme pour le ménage
+const estMenage = (signe, titre, prenoms) => signe === '🧹' || (!prenoms.length && /^m[ée]nage$/i.test(titre));
 function comprendre(recu) {
   if (recu.couleurs) return recu; // déjà fait
   const connus = [...recu.prenoms], absents = new Map();
@@ -543,6 +528,7 @@ function comprendre(recu) {
     const { signe, titre: nu } = lireSigne(lu.titre), type = leType(signe);
     const titre = nu || (type ? type.nom : 'Sans titre'), prenoms = [...new Set([...e.prenoms, ...lu.prenoms])];
     e = { ...e, signe: signe || e.signe || '' };
+    if (estMenage(e.signe, titre, prenoms)) return { ...e, signe: '🧹', maison: 'Ménage', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } };
     return NOUNOU.test(titre) ? { ...e, maison: 'Nounou', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } } : { ...e, titre, prenoms };
   };
   const deplacements = recu.deplacements.map(lire);
@@ -578,7 +564,7 @@ function montrer(copie) {
   const jours = copie.donnees.jours.filter(j => j.date >= auj);
   if (!jours.length) return false;
   donnees = comprendre({ ...copie.donnees, jours });
-  $('ajouter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
+  $('ajouter').hidden = $('inviter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
   identite();
   $('accueil').hidden = true;
   conseiller();
@@ -648,12 +634,14 @@ function types() {
   champ('types').replaceChildren(...TYPES.map(t => {
     const b = el('button', '');
     b.type = 'button';
-    b.append(silhouette(t), t.nom);
+    b.append(silhouette(t)); // le dessin suffit ; le nom reste dit aux lecteurs d'écran
+    b.setAttribute('aria-label', t.nom);
     b.setAttribute('aria-pressed', String(t.signe === ouvert.signe));
     b.onclick = () => { ouvert.signe = ouvert.signe === t.signe ? '' : t.signe; types(); };
     return b;
   }));
   const choisi = leType(ouvert.signe);
+  champ('details').hidden = Boolean((choisi && choisi.seul) || ouvert.menage);
   champ('titre').placeholder = choisi ? choisi.nom : ''; // sans titre, c'est le nom du type qui sera écrit
 }
 
@@ -668,7 +656,7 @@ function nouveau() {
 }
 
 function saisir(e) {
-  ouvert = { id: e.id, v: e.v, signe: e.signe || '' };
+  ouvert = { id: e.id, v: e.v, signe: e.signe || '', menage: Boolean(e.maison && !e.saisi) };
   choisis = new Set(e.prenoms);
   $('saisie-nom').textContent = e.v ? 'Modifier' : 'Nouveau rendez-vous';
   champ('titre').value = e.titre;
@@ -681,7 +669,7 @@ function saisir(e) {
   champ('serie').hidden = !e.serie;
   proposes = [...new Set([...personnes(), ...e.prenoms])];
   types();
-  champ('types').hidden = Boolean(e.maison && !e.saisi); // le programme range lui-même le titre du ménage
+  champ('types').hidden = ouvert.menage; // le programme range lui-même le titre du ménage
   parDefaut = !e.v;
   qui();
   journee();
@@ -766,7 +754,8 @@ function suppression(prevenu) {
 
 function enregistrer() {
   prendreEtiquettes();
-  const [de, a] = bornes();
+  const [de, a] = bornes(), type = leType(ouvert.signe), seul = Boolean(type && type.seul);
+  if (seul) champ('titre').value = type.nom.toLowerCase();
   if (!champ('titre').value.trim()) champ('titre').value = champ('titre').placeholder;
   if (!champ('titre').value.trim()) { erreurSaisie('Écris ce que c\u2019est.'); champ('titre').focus(); return; }
   if (!complet()) return erreurSaisie('Il manque une date ou une heure.');
@@ -774,7 +763,7 @@ function enregistrer() {
   if (duree < 0 || (duree === 0 && !champ('journee').checked)) return erreurSaisie('La fin doit être après le début.');
   envoyer({
     action: ouvert.v ? 'modifier' : 'creer', id: ouvert.id, v: ouvert.v,
-    signe: ouvert.signe, titre: champ('titre').value, prenoms: [...choisis], journee: champ('journee').checked,
+    signe: ouvert.signe, titre: champ('titre').value, prenoms: seul ? [] : [...choisis], journee: champ('journee').checked,
     debut: champ('du').value + ' ' + de, fin: champ('au').value + ' ' + a, lieu: champ('lieu').value,
   });
 }
@@ -817,7 +806,7 @@ async function envoyer(demande) {
 /** Après l'enregistrement : on va au bon jour, et le rendez-vous s'éclaire un instant. */
 function retrouver(demande) {
   if (demande.action === 'supprimer') return dire('Supprimé.');
-  if (!concerne(demande)) { filtre = null; dessiner(); }
+  if (demande.signe !== '🧹' && !concerne(demande)) { filtre = null; dessiner(); }
   const jour = demande.debut.slice(0, 10);
   const li = document.querySelector('[data-jour="' + (jour < donnees.jours[0].date ? donnees.jours[0].date : jour) + '"]');
   const visible = li && demande.fin.slice(0, 10) >= donnees.jours[0].date;
@@ -851,10 +840,9 @@ function demander(erreur) {
   memoire.oublier('cle');
   memoire.oublier('copie');
   avis('');
-  $('titre').textContent = 'FamilyBrd';
   history.replaceState(null, '', location.pathname);
   $('liste').replaceChildren();
-  $('ajouter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
+  $('ajouter').hidden = $('inviter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
   if ($('qui').open) $('qui').close();
   $('erreur').textContent = erreur || '';
   $('erreur').hidden = !erreur;
@@ -913,9 +901,20 @@ function demarrer(texte) {
   const copie = memoire.lire('copie');
   let repris = false;
   if (copie && montrer(copie)) repris = reprendre();
-  else $('titre').textContent = 'Lecture de l\u2019agenda…';
   relire(repris); // après un changement de version, on a déjà vu les oiseaux
 }
+
+/** Envoie le lien de la famille : il ouvre l'agenda, et la personne n'a plus qu'à dire qui elle est. */
+$('inviter').onclick = async () => {
+  const url = location.origin + location.pathname + '#cle=' + cle;
+  try {
+    if (navigator.share) return await navigator.share({ title: 'FamilyBrd', text: 'L\u2019agenda de la famille. Ouvre le lien et choisis ton prénom.', url });
+    await navigator.clipboard.writeText(url);
+    dire('Lien copié : colle-le dans un message.');
+  } catch (e) {
+    if (e.name !== 'AbortError') dire('L\u2019envoi n\u2019a pas marché. Réessaie.'); // fermer la feuille de partage n'est pas une panne
+  }
+};
 
 $('relire').onclick = () => { relire(); chercherVersion(); };
 $('formulaire').onsubmit = e => {

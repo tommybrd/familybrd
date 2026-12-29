@@ -22,8 +22,8 @@ main, .haut-int { max-width: 760px; margin: 0 auto; padding: 0 12px; }
 header { position: sticky; top: 0; z-index: 2; background: var(--fond); border-bottom: 1px solid var(--trait);
   padding: calc(10px + env(safe-area-inset-top)) 0 0; }
 [hidden] { display: none !important; }
-.haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
-h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.haut { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+h1 { flex: 1; margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .relire { flex: none; width: 44px; height: 44px; margin: -4px -10px -4px 0; border: 0; border-radius: 22px; background: none; color: var(--doux); cursor: pointer; }
 .relire svg { display: block; margin: auto; }
 .relire[aria-busy="true"] svg { animation: tourne 1s linear infinite; }
@@ -59,17 +59,13 @@ li.bande { grid-column: 2; justify-self: end; position: relative; display: block
 /* Aujourd'hui : le numéro dans une pastille. */
 .auj .quand b { height: 28px; border-radius: 50%; background: var(--sur); color: var(--maison); }
 .suite { min-width: 0; min-height: 38px; padding: 2px 0; border-top: 1px solid var(--trait); }
-.semaine + .jour .suite, .bascule + .jour .suite, .jour:not(.we) + .we .suite { border-top-color: transparent; }
-/* Une semaine = un bloc : un titre, cinq jours, puis le week-end sur fond teinté. */
-li.semaine { display: block; padding: 20px 0 7px; }
+.semaine + .jour .suite, .bascule + .jour .suite { border-top-color: transparent; }
+/* Une semaine = un bloc de sept jours, sous un titre ou un simple espace. */
+li.semaine { display: block; padding: 20px 0 7px; } li.semaine:empty { padding: 16px 0 0; }
 li.semaine:first-child { padding-top: 0; }
 .semaine h2 { margin: 0; font-size: 17px; line-height: 1.25; letter-spacing: -.01em; }
-.semaine h2 span { margin-left: 8px; color: var(--doux); font-size: 14px; font-weight: 400; letter-spacing: 0; }
-.we { background: var(--we); --trait: var(--trait-we); }
 .semaine + li, .semaine + li .quand { border-top-left-radius: 10px; }
 .semaine + li .quand { border-top-right-radius: 10px; }
-.jour:not(.we) + .we, .semaine + .we { border-top-right-radius: 10px; }
-.we:has(+ .semaine), .we:last-child { border-radius: 0 0 10px 10px; }
 li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10px 10px; }
 .papa { --maison: var(--papa); --maison-t: var(--papa-t); } .maman { --maison: var(--maman); --maison-t: var(--maman-t); } .sans { --maison: var(--trait); }
 .sans .quand, .sans .bout { color: var(--encre); }
@@ -107,11 +103,10 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 /* Créer ou modifier. Posé en haut de l'écran : le clavier du téléphone ne cache pas les premiers champs. */
 .saisie { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 16px 18px; overflow: auto; overscroll-behavior: contain; }
 .saisie h2 { margin: 0 0 10px; outline: 0; }
-.types { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 5px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
-  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
+.types { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; }
+.types button { display: grid; place-items: center; min-width: 0; height: 46px; padding: 0; border: 0; border-radius: 10px; background: var(--we); color: var(--encre); cursor: pointer; }
 .types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
-.types .type { width: 20px; height: 19px; }
+.types .type { width: 30px; height: 28px; }
 .fiche h2 .type { width: 26px; height: 24px; margin-right: 8px; vertical-align: -4px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
 .saisie legend span { color: var(--encre); font-weight: 600; }
