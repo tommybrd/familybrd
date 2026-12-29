@@ -49,7 +49,7 @@ button:focus-visible, a:focus-visible, .colle:focus-visible { outline: 3px solid
 
 /* À gauche, le ruban de la maison des enfants, avec les dates dedans. À droite, ce qui dure plusieurs jours : absences et longs événements. */
 ol { display: grid; grid-template-columns: minmax(0, 1fr) auto; list-style: none; margin: 0; padding: 12px 0 110px; }
-li { display: grid; grid-column: 1 / -1; grid-template-columns: 66px minmax(0, 1fr); column-gap: 8px; }
+li { display: grid; grid-column: 1 / -1; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; }
 li.bande { grid-column: 2; justify-self: end; position: relative; display: block; width: 44px; padding: 10px 0 0; border-radius: 10px; }
 .bande.route { background: var(--route); color: var(--sur); pointer-events: none; }
 .bande.long { background: var(--carte); box-shadow: inset 0 0 0 1px var(--trait); cursor: pointer; }
@@ -63,11 +63,11 @@ li.bande { grid-column: 2; justify-self: end; position: relative; display: block
 .bande .depart { top: 9px; } .bande .retour { bottom: 9px; }
 .quand, .bout { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
 .quand { padding: 9px 0 7px; white-space: nowrap; }
-.quand .nom { font-size: 13px; font-weight: 700; letter-spacing: .01em; text-transform: uppercase; }
-.quand b { display: inline-block; min-width: 24px; margin-left: 3px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.quand .nom { display: inline-block; width: 13px; font-size: 13px; font-weight: 600; }
+.quand b { display: inline-block; min-width: 24px; margin-left: 2px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .quand .mois { display: block; margin-top: 3px; font-size: 12px; }
 /* Aujourd'hui : le numéro dans une pastille. */
-.auj .quand b { margin: -3px 0 -3px 3px; padding: 3px 0; min-width: 28px; border-radius: 14px; background: var(--sur); color: var(--maison); }
+.auj .quand b { margin: -3px -2px -3px 0; padding: 3px 0; min-width: 28px; border-radius: 14px; background: var(--sur); color: var(--maison); }
 .suite { min-width: 0; min-height: 38px; padding: 2px 0; border-top: 1px solid var(--trait); }
 .semaine + .jour .suite, .bascule + .jour .suite, .jour:not(.we) + .we .suite { border-top-color: transparent; }
 /* Une semaine = un bloc : un titre, cinq jours, puis le week-end sur fond teinté. */

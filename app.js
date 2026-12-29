@@ -307,7 +307,10 @@ function dessiner() {
     li.dataset.jour = j.date;
     if (mois !== moisCourant) (titre || li).dataset.mois = mois;
     const quand = el('div', 'quand');
-    quand.append(el('span', 'nom', JOURS_LONGS[jour].slice(0, 3)), el('b', '', Number(j.date.slice(8))));
+    const nom = el('span', 'nom', JOURS_LONGS[jour][0].toUpperCase());
+    nom.setAttribute('role', 'img');
+    nom.setAttribute('aria-label', JOURS_LONGS[jour]);
+    quand.append(nom, el('b', '', Number(j.date.slice(8))));
     if (moisCourant && mois !== moisCourant) quand.append(el('span', 'mois', COURTS[mois.slice(5) - 1].toLowerCase()));
     moisCourant = mois;
     const suite = el('div', 'suite');
