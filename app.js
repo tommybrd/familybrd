@@ -5,13 +5,15 @@ const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS_LONGS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const COURTS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-// L'agenda vit chez Google. Cette appli lit une copie par le programme Apps Script, avec la clé du lien de la famille.
+// L'agenda vit dans Google Agenda, seule source. Cette appli le lit par un programme Apps Script, avec la clé du lien de la famille.
 // La clé n'est jamais dans ce code : elle arrive après le « # » du lien et reste sur l'appareil.
 const SOURCE = 'https://script.google.com/macros/s/AKfycbyQWVEY64AI5BQm83IR-bGTsylJevTcG97zWerzkAsPLHf3aBXT4DaCmWn-TZOHO9iu/exec';
 const FORME_CLE = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 
 let donnees = null;
 let filtre = null;
+let moi = null; // la personne qui utilise cet appareil
+const INCONNU = 'Inconnu'; // un événement sans « #Prénom » dans son titre
 
 // Les textes de l'agenda passent toujours par textContent : jamais interprétés comme du HTML.
 function el(balise, classe, texte) {
@@ -30,7 +32,7 @@ const LARGEUR = 46;
 function longs() {
   const vus = new Map();
   donnees.jours.forEach((j, i) => j.evenements.forEach(e => {
-    if (e.maison || (filtre && e.prenoms.length && !e.prenoms.includes(filtre))) return;
+    if (e.maison || !concerne(e)) return;
     const nom = [e.debut, e.prenoms, e.titre].join('|');
     if (!vus.has(nom)) vus.set(nom, { de: i, a: i, jours: [] });
     const long = vus.get(nom);
@@ -145,11 +147,18 @@ function bandeau(jour) {
   $('etats').replaceChildren(...tuiles);
 }
 
-const couleur = p => 'var(--p' + donnees.prenoms.indexOf(p) % 4 + ')';
+const concerne = e => !filtre || (filtre === INCONNU ? !e.prenoms.length : e.prenoms.includes(filtre));
+const sigle = p => p === INCONNU ? '?' : p.slice(0, 3).toUpperCase();
+/** Les personnes de l'agenda, celle de cet appareil en premier. */
+const personnes = () => [...new Set([...(moi ? [moi] : []), ...donnees.prenoms])];
+/** La couleur de chacun est celle de ses événements dans Google Agenda ; gris pour qui n'y est pas encore. */
+const couleur = p => 'var(--g' + ((donnees.couleurs || {})[p] || 8) + ')';
 
 function filtres() {
   const zone = $('filtres');
-  zone.replaceChildren(...[null, ...donnees.prenoms].map(p => {
+  const inconnus = donnees.jours.some(j => j.evenements.some(e => !e.maison && !e.prenoms.length));
+  if (filtre === INCONNU && !inconnus) filtre = null;
+  zone.replaceChildren(...[null, ...personnes(), ...(inconnus ? [INCONNU] : [])].map(p => {
     const b = el('button', '', p === null ? 'Tous' : p);
     b.type = 'button';
     if (p) b.style.setProperty('--c', couleur(p));
@@ -226,8 +235,8 @@ function ouvrir(e, jour, bandeau) {
     ? 'du ' + enLettres(enTexte(e.debut)) + (e.journee ? '' : ', ' + heure(enTexte(e.debut)) + ',') + ' au ' + enLettres(jour) + (bandeau.rentre ? ', ' + bandeau.rentre : '')
     : enLettres(jour) + (e.horaire === 'Journée' ? ', toute la journée' : ', ' + e.horaire.replace(/^[DJ]/, l => l.toLowerCase()));
   // En journée entière, la fin est le lendemain à minuit.
-  montrerFiche(e.maison || e.titre, e.maison ? e.titre + ', à la maison' : e.prenoms.length ? e.prenoms.join(', ') : 'Toute la famille', quand, e.lieu,
-    e.id && { ...e, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
+  montrerFiche(e.maison || e.titre, e.maison ? e.titre + ', à la maison' : e.prenoms.join(', ') || INCONNU, quand, e.lieu,
+    e.id && { ...e, ...(e.maison && { titre: e.maison.toLowerCase(), prenoms: e.titre.split(', ') }), debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
 }
 
 function ouvrirAbsence(d) {
@@ -251,11 +260,11 @@ function montrerFiche(titre, qui, quand, lieu, modifiable) {
   $('fiche-fermer').focus();
 }
 
-/** Un rond par personne, à sa couleur, avec ses trois lettres (réglées dans le programme, côté Google). */
+/** Un rond par personne, à sa couleur, avec ses trois premières lettres ; « ? » quand on ne sait pas pour qui c'est. */
 function ronds(prenoms) {
   const zone = el('span', 'ronds');
-  zone.append(...prenoms.map(p => {
-    const rond = el('span', 'rond', (donnees.sigles || {})[p] || p.slice(0, 3).toUpperCase());
+  zone.append(...(prenoms.length ? prenoms : [INCONNU]).map(p => {
+    const rond = el('span', 'rond', sigle(p));
     rond.style.backgroundColor = couleur(p);
     rond.setAttribute('role', 'img');
     rond.setAttribute('aria-label', p);
@@ -271,8 +280,7 @@ function ligne(e, jour) {
   b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
   b.append(el('span', 'h', e.horaire.split(' à ')[0].replace(/^Dès /, '').replace(/^Jusqu.à /, '\u2192 ')));
-  if (e.prenoms.length) b.append(ronds(e.prenoms));
-  b.append(el('span', 't', e.titre));
+  b.append(ronds(e.prenoms), el('span', 't', e.titre));
   return b;
 }
 
@@ -339,7 +347,7 @@ function dessiner() {
     if (moisCourant && mois !== moisCourant) quand.append(el('span', 'mois', COURTS[mois.slice(5) - 1].toLowerCase()));
     moisCourant = mois;
     const suite = el('div', 'suite');
-    const vus = j.evenements.filter(e => !aDroite.has(e)).filter(e => !filtre || !e.prenoms.length || e.prenoms.includes(filtre));
+    const vus = j.evenements.filter(e => !aDroite.has(e)).filter(e => e.maison || concerne(e));
     suite.append(...vus.filter(e => e.maison).map(e => visite(e, j.date)), ...vus.filter(e => !e.maison).map(e => ligne(e, j.date)));
     li.append(quand, suite);
     poser(li);
@@ -368,6 +376,60 @@ const memoire = {
   oublier(nom) { try { localStorage.removeItem('agenda.' + nom); } catch { /* rien à oublier */ } },
 };
 
+// ───────────── Les « #Prénom » des titres ─────────────
+// « dentiste #Alice #Bob » : le titre dit pour qui c'est, et rien n'est deviné. Le programme Apps Script ne connaît
+// que l'ancien format « Alice, Bob : dentiste » : il est encore compris ici, mais n'est plus écrit.
+
+const ETIQUETTE = /(^|[\s,(&])#(\p{L}[\p{L}'\u2019-]{0,19})(?![\p{L}\p{N}_'\u2019-])/gu;
+const TEINTES = [9, 4, 3, 10, 6, 5, 1, 11]; // couleurs de Google Agenda, dans l'ordre des personnes
+const MOIS_DES_PRENOMS = 6; // on ne cherche les prénoms que dans les six prochains mois
+
+/** « dentiste #Alice » devient { titre: 'dentiste', prenoms: ['Alice'] }. */
+function separer(texte, connus) {
+  const prenoms = [];
+  const reste = texte.normalize('NFC').replace(ETIQUETTE, (tout, avant, nom) => {
+    const p = enPrenom(nom) && memeNom(enPrenom(nom), [...prenoms, ...connus]);
+    if (p && !prenoms.includes(p)) prenoms.push(p);
+    return avant;
+  });
+  return { prenoms, titre: reste.replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').replace(/^[\s,&]+|[\s,&]+$/g, '') };
+}
+
+/** Le titre à écrire dans Google Agenda. La garde reste nue : le programme la reconnaît et refuse. */
+function etiqueter({ titre, prenoms }) {
+  const nu = (titre || '').trim();
+  return !nu || /^enfants chez (papa|maman)$/i.test(nu) ? nu : [nu, ...(prenoms || []).map(p => '#' + p)].join(' ');
+}
+
+/** Complète ce que le programme renvoie : personnes, couleurs et absences se lisent dans les titres. */
+function comprendre(recu) {
+  if (recu.couleurs) return recu; // déjà fait
+  const connus = [...recu.prenoms], absents = new Map();
+  const lire = e => {
+    const lu = separer(e.titre, connus);
+    lu.prenoms.forEach(p => { if (!connus.includes(p)) connus.push(p); });
+    return { ...e, titre: lu.titre || 'Sans titre', prenoms: [...new Set([...e.prenoms, ...lu.prenoms])] };
+  };
+  const deplacements = recu.deplacements.map(lire);
+  const jours = recu.jours.map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
+    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
+    if (!parti) return true;
+    const mot = sansAccent(parti[1]);
+    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' : mot,
+      lieu: e.titre.slice(parti[0].length).trim() || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
+    return false;
+  }) }));
+  deplacements.push(...absents.values());
+  deplacements.sort((a, b) => a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : 0);
+  const limite = new Date(jours[0].date + 'T00:00Z');
+  limite.setUTCMonth(limite.getUTCMonth() + MOIS_DES_PRENOMS);
+  const fin = limite.toISOString().slice(0, 10);
+  const vus = new Set([...deplacements.filter(d => d.debut < fin), ...jours.filter(j => j.date < fin).flatMap(j => j.evenements)].flatMap(e => e.prenoms));
+  const autres = connus.slice(recu.prenoms.length).sort((a, b) => a.localeCompare(b, 'fr'));
+  const couleurs = Object.fromEntries([...recu.prenoms, ...autres].map((p, i) => [p, TEINTES[i % TEINTES.length]]));
+  return { gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
+}
+
 // ───────────── Lecture de l'agenda ─────────────
 
 let cle = null;
@@ -380,11 +442,14 @@ function montrer(copie) {
   const auj = maintenant().slice(0, 10);
   const jours = copie.donnees.jours.filter(j => j.date >= auj);
   if (!jours.length) return false;
-  donnees = { ...copie.donnees, jours };
-  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = false;
+  donnees = comprendre({ ...copie.donnees, jours });
+  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
+  identite();
   $('accueil').hidden = true;
   conseiller();
+  if (filtre !== INCONNU && !personnes().includes(filtre)) filtre = null;
   dessiner();
+  if (!moi && !$('qui').open) choisirQui();
   return true;
 }
 
@@ -428,6 +493,8 @@ async function relire() {
 
 let ouvert = null; // l'événement en cours de saisie : sans « v » s'il est nouveau
 let choisis = new Set();
+let proposes = []; // les prénoms du formulaire
+let parDefaut = false; // vrai tant que personne n'a été choisi à la main
 let ecart = 0; // durée en minutes : la fin suit le début
 
 const champ = nom => $('rdv-' + nom);
@@ -440,7 +507,8 @@ function nouveau() {
   const debut = enMinutes(jour, jour === auj.slice(0, 10) ? auj.slice(11, 13) + ':00' : '08:00') + 60; // l'heure qui vient, sinon 9 h
   const texte = m => deMinutes(m).join(' ');
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
-  saisir({ id, titre: '', prenoms: filtre ? [filtre] : [], journee: false, debut: texte(debut), fin: texte(debut + 60), lieu: '' });
+  const pour = filtre === INCONNU ? null : filtre || moi;
+  saisir({ id, titre: '', prenoms: pour ? [pour] : [], journee: false, debut: texte(debut), fin: texte(debut + 60), lieu: '' });
 }
 
 function saisir(e) {
@@ -455,15 +523,8 @@ function saisir(e) {
   champ('de').value = e.journee ? '09:00' : e.debut.slice(11);
   champ('a').value = e.journee ? '10:00' : e.fin.slice(11);
   champ('serie').hidden = !e.serie;
-  champ('prenoms').replaceChildren(...donnees.prenoms.map(p => {
-    const b = el('button', '');
-    b.type = 'button';
-    b.style.setProperty('--c', couleur(p));
-    b.append(el('span', '', (donnees.sigles || {})[p] || p.slice(0, 3).toUpperCase()));
-    b.setAttribute('aria-label', p);
-    b.onclick = () => { if (!choisis.delete(p)) choisis.add(p); qui(); };
-    return b;
-  }));
+  proposes = [...new Set([...personnes(), ...e.prenoms])];
+  parDefaut = !e.v;
   qui();
   journee();
   mesurer();
@@ -476,10 +537,43 @@ function saisir(e) {
 }
 
 function qui() {
-  const liste = donnees.prenoms.filter(p => choisis.has(p));
-  champ('qui').textContent = liste.length ? liste.join(', ') : 'toute la famille';
-  [...champ('prenoms').children].forEach(b => b.setAttribute('aria-pressed', String(choisis.has(b.getAttribute('aria-label')))));
+  champ('qui').textContent = proposes.filter(p => choisis.has(p)).join(', ') || INCONNU;
+  if (champ('prenoms').children.length !== proposes.length || [...champ('prenoms').children].some((b, i) => b.getAttribute('aria-label') !== proposes[i])) {
+    champ('prenoms').replaceChildren(...proposes.map(p => {
+      const b = el('button', '');
+      b.type = 'button';
+      b.append(el('span', '', sigle(p)));
+      b.setAttribute('aria-label', p);
+      b.onclick = () => { parDefaut = false; if (!choisis.delete(p)) choisis.add(p); qui(); };
+      return b;
+    }));
+  }
+  [...champ('prenoms').children].forEach(b => {
+    b.style.setProperty('--c', couleur(b.getAttribute('aria-label')));
+    b.setAttribute('aria-pressed', String(choisis.has(b.getAttribute('aria-label'))));
+  });
 }
+
+/** « coiffeur #Alice » écrit dans le titre : le prénom devient un rond coché, à la place de celui coché d'avance. */
+function prendreEtiquettes() {
+  const lu = separer(champ('titre').value, proposes);
+  if (!lu.prenoms.length) return;
+  if (parDefaut) choisis.clear();
+  parDefaut = false;
+  lu.prenoms.forEach(p => { choisis.add(p); if (!proposes.includes(p)) proposes.push(p); });
+  champ('titre').value = lu.titre;
+  qui();
+}
+
+/** « chloé » devient « Chloé » ; vide si ce n'est pas un prénom.  */
+function enPrenom(texte) {
+  const t = texte.normalize('NFC').trim();
+  return /^\p{L}[\p{L}'\u2019-]{0,19}$/u.test(t) && sansAccent(t) !== 'inconnu' ? t.toLowerCase().replace(/(^|-)\p{L}/gu, l => l.toUpperCase()) : '';
+}
+const sansAccent = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Le prénom tel qu'il est déjà dans l'agenda, s'il y est. */
+const memeNom = (p, liste) => liste.find(x => sansAccent(x) === sansAccent(p)) || p;
+
 function journee() { champ('de').hidden = champ('a').hidden = champ('journee').checked; }
 
 const bornes = () => champ('journee').checked ? ['00:00', '00:00'] : [champ('de').value, champ('a').value];
@@ -513,6 +607,7 @@ function suppression(prevenu) {
 }
 
 function enregistrer() {
+  prendreEtiquettes();
   const [de, a] = bornes();
   if (!champ('titre').value.trim()) { erreurSaisie('Écris ce que c\u2019est.'); champ('titre').focus(); return; }
   if (!complet()) return erreurSaisie('Il manque une date ou une heure.');
@@ -531,7 +626,7 @@ async function envoyer(demande) {
   let recu;
   try {
     // Texte simple : le navigateur l'envoie sans demande préalable, qu'Apps Script ne sait pas traiter.
-    const reponse = await fetch(SOURCE, { method: 'POST', body: JSON.stringify({ cle, ...demande }), credentials: 'omit', signal: AbortSignal.timeout(45000) });
+    const reponse = await fetch(SOURCE, { method: 'POST', body: JSON.stringify({ cle, ...demande, titre: etiqueter(demande), prenoms: [] }), credentials: 'omit', signal: AbortSignal.timeout(45000) });
     recu = await reponse.json();
   } catch { /* pas de réseau, ou réponse illisible : recu reste vide */ }
   occupe(false);
@@ -539,6 +634,7 @@ async function envoyer(demande) {
   if (recu.erreur === 'lien') { $('saisie').close(); return demander('Ce lien ne marche plus. Demande le nouveau.'); }
   if (recu.donnees) {
     ecritures++;
+    recu.donnees = comprendre(recu.donnees);
     recevoir(recu.donnees);
   }
   if (recu.ok) {
@@ -560,7 +656,7 @@ async function envoyer(demande) {
 /** Après l'enregistrement : on va au bon jour, et le rendez-vous s'éclaire un instant. */
 function retrouver(demande) {
   if (demande.action === 'supprimer') return dire('Supprimé.');
-  if (filtre && demande.prenoms.length && !demande.prenoms.includes(filtre)) { filtre = null; dessiner(); }
+  if (!concerne(demande)) { filtre = null; dessiner(); }
   const jour = demande.debut.slice(0, 10);
   const li = document.querySelector('[data-jour="' + (jour < donnees.jours[0].date ? donnees.jours[0].date : jour) + '"]');
   const visible = li && demande.fin.slice(0, 10) >= donnees.jours[0].date;
@@ -582,6 +678,7 @@ function dire(texte) {
 $('ajouter').onclick = nouveau;
 $('rdv').onsubmit = e => { e.preventDefault(); enregistrer(); };
 champ('annuler').onclick = () => $('saisie').close();
+champ('titre').onchange = prendreEtiquettes;
 champ('journee').onchange = () => { journee(); mesurer(); };
 champ('du').onchange = champ('de').onchange = decaler;
 champ('au').onchange = champ('a').onchange = mesurer;
@@ -596,12 +693,52 @@ function demander(erreur) {
   $('titre').textContent = 'FamilyBrd';
   history.replaceState(null, '', location.pathname);
   $('liste').replaceChildren();
-  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = true;
+  $('ajouter').hidden = $('etats').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
+  if ($('qui').open) $('qui').close();
   $('erreur').textContent = erreur || '';
   $('erreur').hidden = !erreur;
   $('accueil').hidden = false;
   conseiller();
 }
+
+// ───────────── Qui utilise cet appareil ─────────────
+// Un simple réglage, gardé ici : il ne donne aucun droit et n'est jamais envoyé.
+
+function identite() {
+  $('identite').hidden = !moi;
+  $('identite-nom').textContent = moi || '';
+}
+
+function choisirQui() {
+  $('qui-liste').replaceChildren(...donnees.prenoms.map(p => {
+    const b = el('button', '', p);
+    b.type = 'button';
+    b.style.setProperty('--c', couleur(p));
+    b.setAttribute('aria-pressed', String(p === moi));
+    b.onclick = () => jeSuis(p);
+    return b;
+  }));
+  $('qui-autre').value = '';
+  $('qui-erreur').textContent = '';
+  $('qui').showModal();
+  $('qui-titre').focus();
+}
+
+function jeSuis(p) {
+  moi = p;
+  memoire.garder('moi', p);
+  $('qui').close();
+  identite();
+  dessiner();
+}
+
+$('identite-changer').onclick = choisirQui;
+$('qui-formulaire').onsubmit = e => {
+  e.preventDefault();
+  const p = enPrenom($('qui-autre').value);
+  if (p) jeSuis(memeNom(p, donnees.prenoms));
+  else $('qui-erreur').textContent = 'Écris juste ton prénom.';
+};
 
 function demarrer(texte) {
   const trouvee = FORME_CLE.exec(texte || '');
@@ -666,10 +803,11 @@ if ('serviceWorker' in navigator) {
   // Une nouvelle version vient d'arriver : on l'affiche tout de suite, mais seulement si l'appli vient de s'ouvrir.
   let dejaLa = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (dejaLa && performance.now() < 15000 && !$('fiche').open && !$('saisie').open) location.reload();
+    if (dejaLa && performance.now() < 15000 && !$('fiche').open && !$('saisie').open && !$('qui').open) location.reload();
     dejaLa = true;
   });
   navigator.serviceWorker.register('sw.js').catch(() => { /* l'appli marche sans, mais pas hors ligne */ });
 }
 
+moi = memoire.lire('moi');
 demarrer(location.hash);

@@ -40,6 +40,7 @@
     </form>
   </section>
   <ol id="liste"></ol>
+  <p class="identite" id="identite" hidden>Sur cet appareil, tu es <b id="identite-nom"></b>. <button id="identite-changer" type="button">Changer</button></p>
 </main>
 <button class="ajouter" id="ajouter" type="button" hidden>Ajouter</button>
 <dialog class="fiche" id="fiche" aria-labelledby="fiche-titre">
@@ -77,6 +78,15 @@
       <button id="rdv-ok" type="submit">Enregistrer</button>
     </div>
     <button class="danger" id="rdv-supprimer" type="button"></button>
+  </form>
+</dialog>
+<dialog class="fiche qui" id="qui" aria-labelledby="qui-titre">
+  <h2 id="qui-titre" tabindex="-1">Qui es-tu ?</h2>
+  <div class="noms" id="qui-liste"></div>
+  <form id="qui-formulaire" novalidate>
+    <label for="qui-autre">Un autre prénom</label>
+    <div class="ajout"><input id="qui-autre" type="text" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button type="submit">OK</button></div>
+    <p class="erreur" id="qui-erreur" role="alert"></p>
   </form>
 </dialog>
 <script src="app.js"></script>

@@ -2,7 +2,8 @@
   --fond: #eef2f4; --carte: #ffffff; --encre: #15212b; --doux: #5b6975; --trait: #dbe2e7; --we: #dfe6ec; --trait-we: #cbd6de;
   --papa: #a9cdf4; --maman: #f6b6cf; --route: #f2d27a; --visite: #bfe5d0; --sur: #1b2733; /* aplats pastel, et leur texte */
   --papa-t: #2a64a5; --maman-t: #b03a6b; /* mêmes teintes, assez foncées pour du texte */
-  --sur-rond: #fff; --p0: #2b5ea7; --p1: #7a4aa8; --p2: #c23f3f; --p3: #3a7d2f;
+  /* Les onze couleurs de Google Agenda, assez foncées pour du texte. */
+  --sur-rond: #fff; --g1: #5a63b0; --g2: #2a7459; --g3: #8e24aa; --g4: #b8473d; --g5: #8a6400; --g6: #c0400f; --g7: #0b6f9e; --g8: #5f6368; --g9: #2b5ea7; --g10: #0b7a3e; --g11: #c1121f;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -10,7 +11,7 @@
     --fond: #0f171d; --carte: #18232b; --encre: #e8eef2; --doux: #9aa9b5; --trait: #2a3842; --we: #1d2b36; --trait-we: #30434f;
     --papa: #9cc3ee; --maman: #f0aac6; --route: #e8c973; --visite: #a3d3b8; --sur: #14202b;
     --papa-t: #a9cdf4; --maman-t: #f6b6cf;
-    --sur-rond: #14202b; --p0: #7fb0f0; --p1: #c39bea; --p2: #f28b8b; --p3: #8ccf7e;
+    --sur-rond: #14202b; --g1: #aab4f0; --g2: #7fd0ae; --g3: #d59be6; --g4: #f2a29b; --g5: #f0cd5a; --g6: #f7a07c; --g7: #7cc8ee; --g8: #b5bbc1; --g9: #7fb0f0; --g10: #7fd29c; --g11: #f28b8b;
   }
 }
 * { box-sizing: border-box; }
@@ -41,14 +42,14 @@ h1 { margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01em; white
 .raccourcis button { flex: none; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent;
   background: none; color: var(--doux); font: inherit; font-size: 15px; cursor: pointer; }
 .raccourcis button[aria-current="true"] { color: var(--encre); font-weight: 600; border-bottom-color: var(--encre); }
-.filtres { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 5px 0; }
-.filtres button { min-height: 40px; min-width: 0; padding: 0 2px; border: 0; border-radius: 9px; background: none; color: var(--c, var(--doux));
+.filtres { display: flex; gap: 3px; padding: 5px 0; }
+.filtres button { flex: 1 1 auto; min-height: 40px; min-width: 0; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: var(--c, var(--doux));
   font: inherit; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .filtres button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
 button:focus-visible, a:focus-visible, .colle:focus-visible { outline: 3px solid var(--papa-t); outline-offset: 2px; }
 
 /* À gauche, le ruban de la maison des enfants, avec les dates dedans. À droite, ce qui dure plusieurs jours : absences et longs événements. */
-ol { display: grid; grid-template-columns: minmax(0, 1fr) auto; list-style: none; margin: 0; padding: 12px 0 110px; }
+ol { display: grid; grid-template-columns: minmax(0, 1fr) auto; list-style: none; margin: 0; padding: 12px 0 0; }
 li { display: grid; grid-column: 1 / -1; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; }
 li.bande { grid-column: 2; justify-self: end; position: relative; display: block; width: 44px; padding: 10px 0 0; border-radius: 10px; }
 .bande.route { background: var(--route); color: var(--sur); cursor: pointer; }
@@ -87,7 +88,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .ev { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 3px 0;
   border: 0; background: none; color: var(--encre); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
 .ev .h { flex: none; min-width: 55px; white-space: nowrap; color: var(--doux); font-size: 14px; font-variant-numeric: tabular-nums; }
-.ev .t { min-width: 0; overflow-wrap: anywhere; }
+.ev .t { min-width: 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .ronds { flex: none; display: flex; gap: 2px; }
 .rond { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--sur-rond); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
 /* Un passage à la maison : une bande menthe, fine, avec un balai. La même en jaune pour une absence d'un jour. */
@@ -122,7 +123,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .saisie input:focus-visible { outline: 2px solid var(--papa-t); outline-offset: 0; }
 .saisie input::-webkit-date-and-time-value { text-align: left; }
 .saisie fieldset { min-width: 0; margin: 0 0 6px; padding: 0; border: 0; }
-.choix { display: flex; gap: 6px; margin: 3px 0 0 -4px; }
+.choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0 0 -4px; }
 .choix button { padding: 4px; border: 0; background: none; font: inherit; cursor: pointer; }
 .choix span { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--c); border-radius: 50%; color: var(--c); font-size: 13px; font-weight: 700; line-height: 1; }
 .choix button[aria-pressed="true"] span { background: var(--c); color: var(--sur-rond); }
@@ -139,6 +140,20 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .saisie button:disabled { opacity: .55; }
 .neuf { animation: neuf 2.4s ease-out; }
 @keyframes neuf { 0%, 40% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
+
+/* Qui utilise cet appareil : demandé une fois, rappelé tout en bas de la liste. */
+.qui h2 { outline: 0; }
+.noms { display: grid; gap: 8px; }
+.noms button { min-height: 50px; border: 2px solid var(--c); border-radius: 10px; background: none; color: var(--c); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.noms button[aria-pressed="true"] { background: var(--c); color: var(--sur-rond); }
+.qui form { margin-top: 16px; }
+.qui label { color: var(--doux); font-size: 14px; }
+.ajout { display: flex; gap: 8px; margin-top: 3px; }
+.ajout input { flex: 1; min-width: 0; height: 46px; padding: 0 11px; border: 1px solid var(--trait-we); border-radius: 10px; background: var(--fond); color: var(--encre); font: inherit; }
+.ajout button { min-width: 64px; border: 0; border-radius: 10px; background: var(--encre); color: var(--fond); font: inherit; font-weight: 600; cursor: pointer; }
+.qui .erreur { margin: 8px 0 0; color: var(--maman-t); font-size: 14px; font-weight: 600; }
+.identite { margin: 0; padding: 20px 0 110px; color: var(--doux); font-size: 14px; }
+.identite button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--papa-t); font: inherit; font-weight: 600; cursor: pointer; }
 
 /* Écran affiché quand l'appli ne connaît pas encore le lien de la famille. */
 .accueil { padding: 32px 0; }
