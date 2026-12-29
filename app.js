@@ -404,6 +404,7 @@ function patienter(zone, classe, phrases) {
   boite.append(fil, mots);
   let n = 0, suite;
   const debut = setTimeout(() => {
+    if (document.querySelector('.patience.' + classe)) return; // ils sont déjà là
     zone.append(boite);
     suite = setInterval(() => { mots.textContent = phrases[++n % phrases.length]; }, 2600);
   }, 350);
@@ -553,16 +554,17 @@ function recevoir(recu) {
   return lu;
 }
 
-async function relire() {
+/** « discret » : sans les oiseaux, pour les relectures que personne n'attend. */
+async function relire(discret) {
   if (enCours || !cle) return;
   enCours = true;
   const avant = ecritures;
   $('relire').setAttribute('aria-busy', 'true');
   const premiere = !donnees;
-  const fini = patienter(premiere ? document.querySelector('main') : document.body, premiere ? 'grande' : 'petite', LECTURE);
+  const fini = discret ? () => {} : patienter(premiere ? document.querySelector('main') : document.body, premiere ? 'grande' : 'petite', LECTURE);
   let reussi = false;
   try {
-    const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store' });
+    const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(45000) }); // sans limite, une lecture coupée bloquerait les suivantes
     const recu = await reponse.json();
     if (recu.erreur === 'lien') return demander('Ce lien ne marche plus. Demande le nouveau.');
     if (!recu.jours) throw new Error('Réponse inattendue');
@@ -884,11 +886,12 @@ function demarrer(texte) {
   if (!location.hash.includes(cle)) history.replaceState(null, '', '#cle=' + cle);
   $('accueil').hidden = true;
   const copie = memoire.lire('copie');
-  if (!copie || !montrer(copie)) $('titre').textContent = 'Lecture de l\u2019agenda…';
+  if (copie && montrer(copie)) reprendre();
+  else $('titre').textContent = 'Lecture de l\u2019agenda…';
   relire();
 }
 
-$('relire').onclick = relire;
+$('relire').onclick = () => { relire(); chercherVersion(); };
 $('formulaire').onsubmit = e => {
   e.preventDefault();
   if (FORME_CLE.test($('collage').value)) demarrer($('collage').value);
@@ -897,15 +900,19 @@ $('formulaire').onsubmit = e => {
 // Le texte des bandeaux reste visible sous l'en-tête pendant le défilement.
 new ResizeObserver(() => document.documentElement.style.setProperty('--bas', $('entete').offsetHeight + 'px')).observe($('entete'));
 addEventListener('hashchange', () => { if (FORME_CLE.test(location.hash) && !location.hash.includes(cle)) demarrer(location.hash); });
-addEventListener('online', relire);
+addEventListener('online', () => relire());
 
-// En rouvrant l'appli : on enlève les jours passés tout de suite, puis on relit (au plus une fois par minute).
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !donnees) return;
-  if (donnees.jours[0].date < aujourdhui()) montrer({ donnees });
+// L'appli se tient à jour seule : en y revenant, puis toutes les cinq minutes tant qu'elle est à l'écran.
+function rafraichir(discret) {
+  if (document.hidden) return;
+  chercherVersion();
+  if (!donnees) return;
+  if (donnees.jours[0].date < aujourdhui()) montrer({ donnees }); // les jours passés s'en vont tout de suite
   else { affiche = null; situer(); }
-  if (Date.now() - derniere > 60000) relire();
-});
+  if (Date.now() - derniere > 60000) relire(discret);
+}
+document.addEventListener('visibilitychange', () => rafraichir());
+setInterval(() => rafraichir(true), 5 * 60000);
 
 // ───────────── Installation ─────────────
 
@@ -933,14 +940,60 @@ addEventListener('beforeinstallprompt', e => {
 $('installer').onclick = () => { if (invite) invite.prompt(); $('astuce').hidden = true; };
 $('fermer').onclick = () => { memoire.garder('astuce', true); $('astuce').hidden = true; };
 
+// ───────────── Nouvelle version de l'appli ─────────────
+// Elle s'installe à côté, puis la page se recharge : au même endroit, et jamais pendant une saisie.
+
+const CALME = 3000; // on ne recharge pas sous le doigt
+let installation = null; // le service worker, qui sait chercher une nouvelle version
+let prete = false; // une nouvelle version attend le bon moment
+let geste = -CALME;
+let essai = 0;
+
+function chercherVersion() { if (installation) installation.update().catch(() => { /* hors ligne : au prochain retour */ }); }
+
+function changerDeVersion() {
+  clearTimeout(essai);
+  if (!prete || document.querySelector('dialog[open]') || $('collage').value) return;
+  const reste = geste + CALME - performance.now();
+  if (reste > 0) { essai = setTimeout(changerDeVersion, reste); return; }
+  prete = false;
+  const li = scrollY > 0 && [...document.querySelectorAll('.jour')].find(x => x.getBoundingClientRect().bottom > bas());
+  try {
+    sessionStorage.setItem('agenda.reprise', JSON.stringify({ filtre, jour: li ? li.dataset.jour : null, ecart: li ? li.getBoundingClientRect().top - bas() : 0 }));
+  } catch { /* on repartira d'aujourd'hui */ }
+  location.reload();
+}
+
+/** Après le changement de version : le même filtre et le même jour en haut de l'écran. */
+function reprendre() {
+  let avant = null;
+  try { avant = JSON.parse(sessionStorage.getItem('agenda.reprise')); sessionStorage.removeItem('agenda.reprise'); } catch { /* rien à reprendre */ }
+  if (!avant) return;
+  history.scrollRestoration = 'manual';
+  if (avant.filtre === INCONNU || personnes().includes(avant.filtre)) { filtre = avant.filtre; dessiner(); }
+  const li = avant.jour && document.querySelector('.jour[data-jour="' + avant.jour + '"]');
+  if (li) scrollTo(0, scrollY + li.getBoundingClientRect().top - bas() - avant.ecart);
+}
+
+['pointerdown', 'touchmove', 'scroll', 'keydown'].forEach(nom => addEventListener(nom, () => { geste = performance.now(); }, { passive: true }));
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { geste = performance.now(); changerDeVersion(); }));
+
 if ('serviceWorker' in navigator) {
-  // Une nouvelle version vient d'arriver : on l'affiche tout de suite, mais seulement si l'appli vient de s'ouvrir.
-  let dejaLa = Boolean(navigator.serviceWorker.controller);
+  let dejaLa = Boolean(navigator.serviceWorker.controller); // faux à la toute première visite : rien à recharger
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (dejaLa && performance.now() < 15000 && !$('fiche').open && !$('saisie').open && !$('qui').open) location.reload();
+    prete = dejaLa;
     dejaLa = true;
+    changerDeVersion();
   });
-  navigator.serviceWorker.register('sw.js').catch(() => { /* l'appli marche sans, mais pas hors ligne */ });
+  navigator.serviceWorker.register('sw.js').then(r => {
+    installation = r;
+    r.addEventListener('updatefound', () => {
+      const venue = r.installing;
+      if (!venue || !navigator.serviceWorker.controller) return;
+      const fini = patienter(document.body, 'petite', ['L\u2019appli fait peau neuve…']);
+      venue.addEventListener('statechange', () => { if (venue.state === 'activated' || venue.state === 'redundant') fini(); });
+    });
+  }).catch(() => { /* l'appli marche sans, mais pas hors ligne */ });
 }
 
 moi = memoire.lire('moi');

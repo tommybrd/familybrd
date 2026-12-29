@@ -1,11 +1,12 @@
 // La coquille de l'appli est gardée sur l'appareil : elle s'ouvre tout de suite, même sans réseau.
 // L'agenda lui-même n'est pas géré ici : app.js garde sa dernière copie.
 // La version est calculée par version.sh avant chaque publication : tous les fichiers changent alors ensemble.
-const CACHE = 'agenda-fe87805e80';
+const CACHE = 'agenda-35e49f4fde';
 const COQUILLE = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png'];
 
+// « ?v= » : GitHub ne peut pas répondre avec l'ancien fichier gardé dans ses relais.
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(CACHE).then(c => c.addAll(COQUILLE.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+  caches.open(CACHE).then(c => c.addAll(COQUILLE.map(f => new Request(f + '?v=' + CACHE, { cache: 'reload' })))).then(() => self.skipWaiting())));
 
 // Les autres sites de tommybrd.github.io partagent ce stockage : on ne nettoie que les versions de l'agenda.
 self.addEventListener('activate', e => e.waitUntil(
