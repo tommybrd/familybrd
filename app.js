@@ -272,6 +272,7 @@ function ronds(prenoms, signe) {
       const fond = silhouette(type);
       fond.style.color = couleur(p);
       lettres.style.top = type.y - 15 + 'px';
+      lettres.style.left = (type.x || 0) + 'px';
       rond.append(fond);
     } else rond.style.backgroundColor = couleur(p);
     rond.append(lettres);
@@ -466,17 +467,17 @@ function separer(texte, connus) {
 }
 
 /** Les types tout prêts. Leur signe s'écrit au début du titre dans Google Agenda : « 🏃 judo #Alice ».
- *  Dans l'appli, c'est un dessin à la couleur de la personne, assez large pour ses trois lettres ; « y » est leur hauteur. */
+ *  Dans l'appli, c'est un dessin à la couleur de la personne, assez large pour ses trois lettres ; « x » et « y » les placent. */
 const TYPES = [
-  { signe: '🏃', nom: 'Sport', y: 17.5, dessin: 'M10.500 1.500 3 4.500.800 11.500l4 1.600V26a2.500 2.500 0 0 0 2.500 2.500h17.400a2.500 2.500 0 0 0 2.500-2.500V13.100l4-1.600L29 4.500l-7.500-3c-1.500 3.300-9.500 3.300-11 0Z' }, // un maillot
+  { signe: '🏃', nom: 'Sport', x: -2, y: 17, dessin: 'M1 4.500C1 3 2.400 2.200 3.600 3c1.800 1.200 4.600 1.200 6.400-.600.900-1 2.300-1 3.200-.100l7.300 7.300c1.600 1.600 3.200 2.300 5.200 2.700 3.500.700 5.800 3 5.800 7v2.200H1ZM1 23.200h30.500V25a3.500 3.500 0 0 1-3.500 3.500H4a3 3 0 0 1-3-3Z' }, // une basket
   { signe: '✂️', nom: 'Coiffeur', y: 11, dessin: 'M5 3h22a4 4 0 0 1 4 4v19.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.400v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19H8.500v7.500a1.400 1.400 0 0 1-2.800 0V19H3.800v7.500a1.400 1.400 0 0 1-2.800 0V7a4 4 0 0 1 4-4Z' }, // un peigne
   { signe: '🧸', nom: 'Nounou', y: 16.5, dessin: 'M6 1a5 5 0 0 1 4.700 3.300 16 16 0 0 1 10.600 0A5 5 0 1 1 28.500 10.400 12.500 12.500 0 0 1 30.500 17C30.500 24 24 29 16 29S1.500 24 1.500 17a12.500 12.500 0 0 1 2-6.600A5 5 0 0 1 6 1Z' }, // une tête d'ourson
   { signe: '💼', nom: 'Déplacement pro', y: 18, dessin: 'M9.500 7V5A4 4 0 0 1 13.500 1h5a4 4 0 0 1 4 4v2H27a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4ZM12.300 7h7.400V5a1.200 1.200 0 0 0-1.200-1.200h-5A1.200 1.200 0 0 0 12.300 5Z' }, // une mallette
-  { signe: '🧳', nom: 'Voyage', y: 16.5, dessin: 'M9 7.500V1.800A1.300 1.300 0 0 1 10.300.500h11.400A1.300 1.300 0 0 1 23 1.800v5.700h2a4 4 0 0 1 4 4v11a4 4 0 0 1-3 3.900v.8a2.300 2.300 0 0 1-4.600 0V26.500H10.600v.7a2.300 2.300 0 0 1-4.600 0v-.8a4 4 0 0 1-3-3.900v-11a4 4 0 0 1 4-4ZM11.600 7.500h8.800V3.100h-8.800Z' }, // une valise à roulettes
+  { signe: '🩺', nom: 'Médical', y: 15, dessin: 'M13 .500h6a3 3 0 0 1 3 3V9h6.500a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H22v5.500a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3V21H3.500a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3H10V3.500a3 3 0 0 1 3-3Z' }, // une croix
 ];
 const leType = signe => TYPES.find(t => t.signe === signe);
 /** Le type montré : celui qui est choisi, ou celui que dit déjà le premier mot d'une absence ou d'une nounou. */
-const signeVu = e => e.signe || (e.maison === 'Nounou' ? '🧸' : /^en déplacement/.test(e.etat || '') ? '💼' : e.etat === 'en voyage' ? '🧳' : '');
+const signeVu = e => e.signe || (e.maison === 'Nounou' ? '🧸' : /^en déplacement/.test(e.etat || '') ? '💼' : '');
 function silhouette(type) {
   const svg = forme('svg', { viewBox: '0 0 32 30', 'aria-hidden': 'true', 'data-type': type.nom }, 'type');
   svg.append(forme('path', { d: type.dessin, 'fill-rule': 'evenodd' }));
@@ -545,11 +546,11 @@ function comprendre(recu) {
   };
   const deplacements = recu.deplacements.map(lire);
   const jours = soirees(recu.jours).map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
-    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|voyage|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
+    const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
     if (!parti) return true;
-    const mot = sansAccent(parti[1]), suite = e.titre.slice(parti[0].length).trim();
-    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, signe: e.signe, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' + (parti[2] ? ' pro' : '') : mot === 'voyage' ? 'en voyage' : mot,
-      lieu: /^(de |d['\u2019]|scolaire)/i.test(suite) ? majuscule(e.titre) : suite || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
+    const mot = sansAccent(parti[1]);
+    absents.set(e.id, { id: e.id, v: e.v, serie: e.serie, signe: e.signe, titre: e.titre, adresse: e.lieu, prenoms: e.prenoms, etat: mot === 'deplacement' ? 'en déplacement' + (parti[2] ? ' pro' : '') : mot,
+      lieu: e.titre.slice(parti[0].length).trim() || e.lieu, journee: e.journee, debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 60000 : e.fin) });
     return false;
   }) }));
   deplacements.push(...absents.values());
