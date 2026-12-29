@@ -83,6 +83,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .ev .h { flex: none; min-width: 55px; white-space: nowrap; color: var(--doux); font-size: 14px; font-variant-numeric: tabular-nums; }
 .ev .t { min-width: 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .ronds { flex: none; display: flex; gap: 2px; }
+.signe { flex: none; font-size: 17px; line-height: 1; }
 .rond { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--sur-rond); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
 /* Un passage à la maison : une bande menthe, fine, avec un balai. La même en jaune pour une absence d'un jour. */
 .visite { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin: 3px 0; padding: 2px 9px 2px 8px; border: 0; border-radius: 8px;
@@ -113,7 +114,7 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
   font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
 .types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
-.types span { font-size: 18px; }
+.types .signe { font-size: 18px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
 .saisie legend span { color: var(--encre); font-weight: 600; }
 .saisie input:not([type="checkbox"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;
