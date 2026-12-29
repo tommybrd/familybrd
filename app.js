@@ -406,36 +406,34 @@ function oiseau(teinte) {
   return svg;
 }
 
-/** Montre les oiseaux si l'attente dure : en plein écran (« pleine »), ou au milieu d'une saisie. Rend de quoi les
- *  renvoyer ; avec « vrai », ils s'envolent. En plein écran, une touche les écarte dès qu'il y a un agenda à lire. */
-function patienter(zone, classe, phrases, delai = 350) {
-  const pleine = classe === 'pleine';
-  const boite = el('div', 'patience ' + classe), fil = el('div', 'fil'), mots = el('p', '', phrases[0]);
+/** Montre les oiseaux en plein écran si l'attente dure. Rend de quoi les renvoyer : avec un dernier mot, ils
+ *  s'envolent ; sans, ils disparaissent. Une touche les écarte dès qu'il y a un agenda à lire.
+ *  « zone » est la page, ou la fiche ouverte : ce qui est hors d'elle resterait caché dessous. */
+function patienter(zone, phrases, delai = 350) {
+  const boite = el('div', 'patience'), ciel = el('div', 'ciel'), fil = el('div', 'fil'), mots = el('p', '', phrases[0]);
   boite.setAttribute('role', 'status');
   const teintes = donnees ? personnes().slice(0, 5).map(couleur) : [];
   fil.append(...(teintes.length > 1 ? teintes : ['var(--g9)', 'var(--g10)', 'var(--g3)', 'var(--g4)']).map(oiseau));
   fil.setAttribute('aria-hidden', 'true');
-  if (pleine) {
-    const ciel = el('div', 'ciel');
-    ciel.setAttribute('aria-hidden', 'true');
-    ciel.append(el('i', 'astre'), nuage(), nuage(), nuage());
-    boite.append(ciel);
-    boite.onclick = () => { if (donnees) boite.remove(); };
-  }
-  boite.append(fil, mots);
+  ciel.setAttribute('aria-hidden', 'true');
+  ciel.append(el('i', 'astre'), nuage(), nuage(), nuage());
+  boite.append(ciel, fil, mots);
+  boite.onclick = () => { if (donnees) boite.remove(); };
   let n = 0, suite;
   const montrerOiseaux = () => {
-    if (document.querySelector('.patience.' + classe) || (pleine && document.querySelector('dialog[open]'))) return; // déjà là, ou fiche ouverte
+    const ouverte = document.querySelector('dialog[open]');
+    if (document.querySelector('.patience') || (ouverte && ouverte !== zone)) return; // déjà là, ou fiche ouverte
     zone.append(boite);
     suite = setInterval(() => { mots.textContent = phrases[++n % phrases.length]; }, 2600);
   };
   const debut = setTimeout(montrerOiseaux, delai);
-  return reussi => {
+  return fin => {
     clearTimeout(debut);
     clearInterval(suite);
-    if (!reussi || !boite.isConnected) return boite.remove();
-    mots.textContent = 'C\u2019est à jour !';
+    if (!fin || !boite.isConnected) return boite.remove();
+    mots.textContent = fin;
     boite.classList.add('envol');
+    if (zone !== document.body) document.body.append(boite); // la fiche s'est fermée
     setTimeout(() => boite.remove(), 1100);
   };
 }
@@ -597,7 +595,7 @@ async function relire(discret) {
   enCours = true;
   const avant = ecritures;
   $('relire').setAttribute('aria-busy', 'true');
-  const fini = discret ? () => {} : patienter(document.body, 'pleine', LECTURE);
+  const fini = discret ? () => {} : patienter(document.body, LECTURE);
   let reussi = false;
   try {
     const reponse = await fetch(SOURCE + '?format=json&cle=' + encodeURIComponent(cle), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(45000) }); // sans limite, une lecture coupée bloquerait les suivantes
@@ -613,7 +611,7 @@ async function relire(discret) {
     avis(donnees ? 'Hors ligne. Dernière lecture ' + quand + '.' : 'Pas de connexion. Réessaie dans un instant.');
   } finally {
     enCours = false;
-    fini(reussi);
+    fini(reussi && 'C\u2019est à jour !');
     $('relire').removeAttribute('aria-busy');
   }
 }
@@ -771,7 +769,7 @@ function enregistrer() {
 async function envoyer(demande) {
   erreurSaisie('');
   occupe(true);
-  const fini = patienter($('saisie'), 'milieu', ECRITURE);
+  const fini = patienter($('saisie'), ECRITURE, 0);
   let recu;
   try {
     // Texte simple : le navigateur l'envoie sans demande préalable, qu'Apps Script ne sait pas traiter.
@@ -779,7 +777,7 @@ async function envoyer(demande) {
     recu = await reponse.json();
   } catch { /* pas de réseau, ou réponse illisible : recu reste vide */ }
   occupe(false);
-  fini();
+  if (!recu || !recu.ok) fini();
   if (!recu) return erreurSaisie('Pas de réponse. Réessaie dans un instant : il ne sera pas en double.');
   if (recu.erreur === 'lien') { $('saisie').close(); return demander('Ce lien ne marche plus. Demande le nouveau.'); }
   if (recu.donnees) {
@@ -788,6 +786,7 @@ async function envoyer(demande) {
   }
   if (recu.ok) {
     $('saisie').close();
+    fini(demande.action === 'supprimer' ? 'C\u2019est supprimé !' : 'C\u2019est noté !');
     return retrouver(demande);
   }
   if (recu.erreur === 'absent') return erreurSaisie('Quelqu\u2019un l\u2019a supprimé entre-temps.');
@@ -970,7 +969,7 @@ function chercherVersion() { if (installation) installation.update().catch(() =>
 function changerDeVersion() {
   clearTimeout(essai);
   if (!prete || document.querySelector('dialog[open]') || $('collage').value) return;
-  const enScene = leve !== null && document.querySelector('.patience.pleine');
+  const enScene = leve !== null && document.querySelector('.patience');
   const reste = (enScene ? leve + SPECTACLE : geste + CALME) - performance.now();
   if (reste > 0) { essai = setTimeout(changerDeVersion, reste); return; }
   prete = false;
@@ -1008,7 +1007,7 @@ if ('serviceWorker' in navigator) {
     r.addEventListener('updatefound', () => {
       const venue = r.installing;
       if (!venue || !navigator.serviceWorker.controller || !donnees) return;
-      const fini = patienter(document.body, 'pleine', ['L\u2019appli fait peau neuve…'], 0);
+      const fini = patienter(document.body, ['L\u2019appli fait peau neuve…'], 0);
       leve = performance.now();
       // Installée, la page se recharge et les emporte ; si une fiche est ouverte, elle attend sans eux.
       venue.addEventListener('statechange', () => { if (venue.state === 'redundant') { leve = null; fini(); } });

@@ -137,32 +137,26 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .danger { width: 100%; margin-top: 8px; background: none; color: var(--maman-t); }
 .danger.sur { background: var(--maman-t); color: var(--carte); }
 .saisie button:disabled { opacity: .55; }
-.neuf { animation: neuf 2.4s ease-out; }
-@keyframes neuf { 0%, 40% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
+.neuf { animation: neuf 3.4s ease-out; } /* une seconde de plus : les oiseaux s'envolent d'abord */
+@keyframes neuf { 0%, 58% { box-shadow: 0 0 0 3px var(--papa-t); border-radius: 8px; } 100% { box-shadow: 0 0 0 3px transparent; border-radius: 8px; } }
 
-/* Pour patienter : une famille d'oiseaux sur un fil. En plein écran dans le ciel, ou au milieu pendant un enregistrement. */
-.patience p { margin: 7px 0 0; font-size: 13px; line-height: 1.2; }
-.milieu { position: fixed; z-index: 3; left: 50%; top: 38%; translate: -50% 0; padding: 22px 24px 14px; border-radius: 16px; background: var(--carte); color: var(--encre);
-  box-shadow: 0 4px 16px rgb(0 0 0 / .22), inset 0 0 0 1px var(--trait); text-align: center; white-space: nowrap; pointer-events: none; animation: arrive .35s ease-out; }
-.pleine { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; overflow: hidden; touch-action: none; text-align: center;
+/* Pour patienter : une famille d'oiseaux sur un fil, dans le ciel, en plein écran. */
+.patience { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; overflow: hidden; touch-action: none; text-align: center;
   background: linear-gradient(var(--ciel1), var(--ciel2) 62%, var(--ciel3)); color: var(--encre); animation: parait .3s ease-out; }
-.pleine { --ciel1: #a9d4f7; --ciel2: #e3f1fb; --ciel3: #fff0d2; --astre: #ffd35c; --nuage: #fff; }
-@media (prefers-color-scheme: dark) { .pleine { --ciel1: #0b1420; --ciel2: #1b2f45; --ciel3: #3a4560; --astre: #f4e6b8; --nuage: #ffffff1c; } }
-.pleine p { position: relative; margin: 26px 20px 12vh; font-size: 20px; font-weight: 600; }
-.fil { position: relative; display: flex; justify-content: center; gap: 5px; border-bottom: 2px solid var(--doux); }
-.pleine .fil { gap: 8px; border-bottom: 3px solid var(--encre); }
+.patience { --ciel1: #a9d4f7; --ciel2: #e3f1fb; --ciel3: #fff0d2; --astre: #ffd35c; --nuage: #fff; }
+@media (prefers-color-scheme: dark) { .patience { --ciel1: #0b1420; --ciel2: #1b2f45; --ciel3: #3a4560; --astre: #f4e6b8; --nuage: #ffffff1c; } }
+.patience p { position: relative; margin: 26px 20px 12vh; font-size: 20px; font-weight: 600; }
+.fil { position: relative; display: flex; justify-content: center; gap: 8px; border-bottom: 3px solid var(--encre); }
 .astre { position: absolute; top: 13%; right: 14%; width: 78px; height: 78px; border-radius: 50%; background: var(--astre); box-shadow: 0 0 0 16px color-mix(in srgb, var(--astre) 28%, transparent); }
 .nuage { position: absolute; left: 0; top: 11%; width: 130px; overflow: visible; fill: var(--nuage); animation: flotte 26s linear -9s infinite; }
 .nuage:nth-of-type(2) { top: 27%; width: 86px; animation-duration: 38s; animation-delay: -27s; } .nuage:nth-of-type(3) { top: 74%; width: 160px; animation-duration: 32s; animation-delay: -16s; }
-.oiseau { display: block; width: 40px; height: 36px; overflow: visible; transform-origin: 50% 100%; animation: sautille 1.3s ease-in-out infinite; }
-.pleine .oiseau { width: 62px; height: 55px; }
+.oiseau { display: block; width: 62px; height: 55px; overflow: visible; transform-origin: 50% 100%; animation: sautille 1.3s ease-in-out infinite; }
 .oiseau:nth-child(2) { animation-delay: .16s; } .oiseau:nth-child(3) { animation-delay: .32s; } .oiseau:nth-child(4) { animation-delay: .48s; } .oiseau:nth-child(5) { animation-delay: .64s; }
 .oiseau .corps { fill: var(--c); } .oiseau .oeil { fill: var(--sur-rond); } .oiseau .bec { fill: #f0a72e; }
 .oiseau .pattes { fill: none; stroke: #f0a72e; stroke-width: 2; stroke-linecap: round; }
 .oiseau .aile { fill: var(--sur-rond); opacity: .5; transform-box: fill-box; transform-origin: 50% 0; animation: bat 1.3s ease-in-out infinite; animation-delay: inherit; }
 .envol { animation: disparait .4s ease-in .55s both; } .envol .oiseau { animation: envole .9s ease-in both; } .envol .aile { animation-duration: .18s; }
 .envol .oiseau:nth-child(2) { animation-delay: .06s; } .envol .oiseau:nth-child(3) { animation-delay: .12s; } .envol .oiseau:nth-child(4) { animation-delay: .18s; } .envol .oiseau:nth-child(5) { animation-delay: .24s; }
-@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 @keyframes sautille { 0%, 55%, 100% { transform: none; } 8% { transform: scale(1.12, .84); } 26% { transform: translateY(-11px) scale(.95, 1.06) rotate(-6deg); } 44% { transform: scale(1.1, .87); } }
 @keyframes bat { 0%, 55%, 100% { transform: none; } 18%, 34% { transform: scaleY(-.9); } 26% { transform: scaleY(.6); } }
 @keyframes envole { 20% { transform: scale(1.12, .84); } to { transform: translate(46vw, -62vh) rotate(-14deg) scale(.6); } }
