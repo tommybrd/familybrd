@@ -47,14 +47,10 @@ li { display: grid; grid-column: 1 / -1; grid-template-columns: 50px minmax(0, 1
 li.bande { grid-column: 2; justify-self: end; position: relative; display: block; width: 44px; padding: 10px 0 0; border-radius: 10px; }
 .bande.route { background: var(--route); color: var(--sur); cursor: pointer; }
 .bande.long { background: var(--carte); box-shadow: inset 0 0 0 1px var(--trait); cursor: pointer; }
-.bande.part { padding-top: 30px; }
 .bande .colle { position: sticky; top: calc(var(--bas, 180px) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; }
 .bande .texte { writing-mode: vertical-rl; font-weight: 600; font-size: 15px; line-height: 20px; white-space: nowrap; }
 .bande.long .texte { max-width: 36px; overflow: hidden; font-weight: 400; font-size: 14px; line-height: 18px; white-space: normal; }
 .bande .ronds { flex-direction: column; }
-.bande.rentre .colle { margin-bottom: 30px; }
-.bande .depart, .bande .retour { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: -.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
-.bande .depart { top: 9px; } .bande .retour { bottom: 9px; }
 .quand, .bout { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
 /* La lettre et le numéro ont la même hauteur de ligne : leurs milieux tombent en face. */
 .quand { display: flex; justify-content: center; align-items: flex-start; gap: 2px; padding: 5px 0 3px; line-height: 28px; white-space: nowrap; }
@@ -80,18 +76,19 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 
 .ev { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 3px 0;
   border: 0; background: none; color: var(--encre); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
-.ev .h { flex: none; min-width: 55px; white-space: nowrap; color: var(--doux); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* L'heure ne se voit que dans la fiche ; elle reste lue par les lecteurs d'écran. */
+.ev .h, .visite .h, .bande .h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ev .t { min-width: 0; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .ronds { flex: none; display: flex; gap: 2px; }
-.signe { flex: none; font-size: 17px; line-height: 1; }
-.rond { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--sur-rond); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.rond { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--sur-rond); font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.rond > * { grid-area: 1 / 1; } .rond .type { margin: 0 -1px; } .rond span { position: relative; } .rond.avec { font-size: 9.5px; letter-spacing: -.03em; }
+.type { flex: none; width: 32px; height: 30px; fill: currentColor; }
 /* Un passage à la maison : une bande menthe, fine, avec un balai. La même en jaune pour une absence d'un jour. */
 .visite { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin: 3px 0; padding: 2px 9px 2px 8px; border: 0; border-radius: 8px;
   background: var(--visite); color: var(--sur); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; }
 .visite.route { background: var(--route); padding-left: 3px; }
 .visite svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
 .visite .quoi { flex: 1 0 auto; font-weight: 600; }
-.visite .h { flex: 0 1 auto; text-align: right; font-variant-numeric: tabular-nums; }
 .bout { padding: 7px 0; font-size: 13px; font-weight: 600; }
 .bascule p { margin: 0; padding: 5px 0; font-weight: 600; color: var(--maison-t); }
 
@@ -114,7 +111,8 @@ li:has(+ .semaine) > .quand, li:has(+ .semaine) > .bout { border-radius: 0 0 10p
 .types button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre);
   font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; white-space: nowrap; cursor: pointer; }
 .types button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
-.types .signe { font-size: 18px; }
+.types .type { width: 20px; height: 19px; }
+.fiche h2 .type { width: 26px; height: 24px; margin-right: 8px; vertical-align: -4px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
 .saisie legend span { color: var(--encre); font-weight: 600; }
 .saisie input:not([type="checkbox"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;

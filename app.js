@@ -56,10 +56,10 @@ function bandeaux() {
     .map(({ d, debut, fin }) => ({
       de: debut < premier ? 0 : rang(debut), a: fin > dernier ? n - 1 : rang(fin), absence: true,
       part: !d.journee && debut >= premier ? heure(d.debut) : '', rentre: !d.journee && fin <= dernier ? heure(d.fin) : '',
-      prenoms: d.prenoms, signe: d.signe, texte: d.lieu || majuscule(d.etat || 'en déplacement'), ouvrir: () => ouvrirAbsence(d),
+      prenoms: d.prenoms, signe: signeVu(d), texte: d.lieu || majuscule(d.etat || 'en déplacement'), ouvrir: () => ouvrirAbsence(d),
     }));
   const evenements = longs().map(l => ({
-    de: l.de, a: l.a, jours: l.jours, prenoms: l.jours[0].prenoms, signe: l.jours[0].signe, texte: l.jours[0].titre,
+    de: l.de, a: l.a, jours: l.jours, prenoms: l.jours[0].prenoms, signe: signeVu(l.jours[0]), texte: l.jours[0].titre,
     part: (/^Dès (.+)/.exec(l.jours[0].horaire) || [])[1] || '',
     rentre: (/^Jusqu.à (.+)/.exec(l.jours[l.jours.length - 1].horaire) || [])[1] || '',
   }));
@@ -85,26 +85,26 @@ function poserBandeau(b, lignes, ligneDuJour) {
     bande.type = 'button';
     bande.onclick = b.ouvrir;
     const horaire = b.part && b.rentre ? b.part + ' à ' + b.rentre : b.rentre ? 'retour ' + b.rentre : b.part ? 'dès ' + b.part : '';
-    bande.append(ronds(b.prenoms), ...(b.signe ? [pastille(b.signe)] : []), el('span', 'quoi', b.texte), el('span', 'h', horaire));
+    bande.append(ronds(b.prenoms, b.signe), el('span', 'quoi', b.texte), el('span', 'h', horaire));
     lignes[de - 1].querySelector('.suite').prepend(bande);
     return;
   }
-  const li = el('li', 'bande ' + (b.absence ? 'route' : 'long') + (b.part ? ' part' : '') + (b.rentre ? ' rentre' : ''));
+  const li = el('li', 'bande ' + (b.absence ? 'route' : 'long'));
   li.style.gridRow = de + ' / ' + (a + 1);
   li.style.marginRight = b.colonne * LARGEUR + 'px';
-  if (b.part) li.append(el('span', 'depart', b.part));
+  if (b.part) li.append(el('span', 'h', b.part));
   const colle = el('div', 'colle');
   const texte = el('span', 'texte', b.texte);
-  colle.append(ronds(b.prenoms), ...(b.signe ? [pastille(b.signe)] : []), texte);
+  colle.append(ronds(b.prenoms, b.signe), texte);
   if (b.jours) {
-    texte.style.maxHeight = Math.max(90, (b.a - b.de + 1) * 38 - (b.part ? 30 : 10) - (b.rentre ? 30 : 10) - 30 * b.prenoms.length - (b.signe ? 28 : 0) - 6) + 'px';
+    texte.style.maxHeight = Math.max(90, (b.a - b.de + 1) * 38 - 20 - 32 * Math.max(1, b.prenoms.length) - 6) + 'px';
   }
   colle.tabIndex = 0;
   colle.setAttribute('role', 'button');
   li.onclick = b.ouvrir;
   li.onkeydown = t => { if (t.key === 'Enter' || t.key === ' ') { t.preventDefault(); b.ouvrir(); } };
   li.append(colle);
-  if (b.rentre) li.append(el('span', 'retour', b.rentre));
+  if (b.rentre) li.append(el('span', 'h', b.rentre));
   $('liste').append(li);
   lignes.slice(de - 1, a).forEach(x => {
     x.style.paddingRight = Math.max(parseInt(x.style.paddingRight, 10) || 0, (b.colonne + 1) * LARGEUR + 2) + 'px';
@@ -251,7 +251,8 @@ function ouvrirAbsence(d) {
 
 /** « modifiable » est l'événement tel que le formulaire le lit ; absent si la copie vient d'une ancienne version. */
 function montrerFiche(titre, qui, quand, lieu, modifiable) {
-  $('fiche-titre').textContent = (modifiable && modifiable.signe ? modifiable.signe + ' ' : '') + titre;
+  const type = modifiable && leType(signeVu(modifiable));
+  $('fiche-titre').replaceChildren(...(type ? [silhouette(type)] : []), titre);
   $('fiche-qui').textContent = qui;
   $('fiche-quand').textContent = majuscule(quand);
   $('fiche-lieu').textContent = lieu || '';
@@ -261,35 +262,34 @@ function montrerFiche(titre, qui, quand, lieu, modifiable) {
   $('fiche-fermer').focus();
 }
 
-/** Un rond par personne, à sa couleur, avec ses trois premières lettres ; « ? » quand on ne sait pas pour qui c'est. */
-function ronds(prenoms) {
-  const zone = el('span', 'ronds');
+/** Un rond par personne, à sa couleur, avec ses trois premières lettres ; « ? » quand on ne sait pas pour qui c'est.
+ *  Avec un type, le rond en prend la forme : une mallette bleue, un maillot vert. */
+function ronds(prenoms, signe) {
+  const zone = el('span', 'ronds'), type = leType(signe);
   zone.append(...(prenoms.length ? prenoms : [INCONNU]).map(p => {
-    const rond = el('span', 'rond', sigle(p));
-    rond.style.backgroundColor = couleur(p);
+    const rond = el('span', type ? 'rond avec' : 'rond'), lettres = el('span', '', sigle(p));
+    if (type) {
+      const fond = silhouette(type);
+      fond.style.color = couleur(p);
+      lettres.style.top = type.y - 15 + 'px';
+      rond.append(fond);
+    } else rond.style.backgroundColor = couleur(p);
+    rond.append(lettres);
     rond.setAttribute('role', 'img');
-    rond.setAttribute('aria-label', p);
+    rond.setAttribute('aria-label', type ? p + ', ' + type.nom.toLowerCase() : p);
     return rond;
   }));
   return zone;
 }
 
-/** L'icône d'un type, dite par son nom aux lecteurs d'écran. */
-function pastille(signe) {
-  const p = el('span', 'signe', signe);
-  p.setAttribute('role', 'img');
-  p.setAttribute('aria-label', TYPES.find(t => t.signe === signe).nom);
-  return p;
-}
-
-/** Une ligne par événement : l'heure, qui, quoi. Le reste est dans la fiche. */
+/** Une ligne par événement : qui, quoi. L'heure (« h ») n'est pas montrée, seulement dite aux lecteurs d'écran : elle est dans la fiche. */
 function ligne(e, jour) {
   const b = el('button', 'ev');
   b.type = 'button';
   b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
   b.append(el('span', 'h', e.horaire.split(' à ')[0].replace(/^Dès /, '').replace(/^Jusqu.à /, '\u2192 ')));
-  b.append(ronds(e.prenoms), ...(e.signe ? [pastille(e.signe)] : []), el('span', 't', e.titre));
+  b.append(ronds(e.prenoms, signeVu(e)), el('span', 't', e.titre));
   return b;
 }
 
@@ -299,7 +299,7 @@ function visite(e, jour) {
   b.type = 'button';
   b.dataset.id = e.id || '';
   b.onclick = () => ouvrir(e, jour);
-  b.append(e.signe ? pastille(e.signe) : icone(/m[ée]nage/i.test(e.maison) ? BALAI : MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
+  b.append(signeVu(e) ? silhouette(leType(signeVu(e))) : icone(/m[ée]nage/i.test(e.maison) ? BALAI : MAISON), el('span', 'quoi', e.titre), el('span', 'h', e.horaire.replace(/\d+ h( \d+)?/g, h => h.replace(/ /g, '\u00a0'))));
   return b;
 }
 
@@ -465,11 +465,23 @@ function separer(texte, connus) {
   return { prenoms, titre: reste.replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').replace(/^[\s,&]+|[\s,&]+$/g, '') };
 }
 
-/** Les types tout prêts. Leur icône s'écrit au début du titre dans Google Agenda : « 🏃 judo #Alice ». */
+/** Les types tout prêts. Leur signe s'écrit au début du titre dans Google Agenda : « 🏃 judo #Alice ».
+ *  Dans l'appli, c'est un dessin à la couleur de la personne, assez large pour ses trois lettres ; « y » est leur hauteur. */
 const TYPES = [
-  { signe: '🏃', nom: 'Sport' }, { signe: '✂️', nom: 'Coiffeur' }, { signe: '🧸', nom: 'Nounou' },
-  { signe: '💼', nom: 'Déplacement pro' }, { signe: '🧳', nom: 'Voyage' },
+  { signe: '🏃', nom: 'Sport', y: 17.5, dessin: 'M10.500 1.500 3 4.500.800 11.500l4 1.600V26a2.500 2.500 0 0 0 2.500 2.500h17.400a2.500 2.500 0 0 0 2.500-2.500V13.100l4-1.600L29 4.500l-7.500-3c-1.500 3.300-9.500 3.300-11 0Z' }, // un maillot
+  { signe: '✂️', nom: 'Coiffeur', y: 11, dessin: 'M5 3h22a4 4 0 0 1 4 4v19.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.400v7.500a1.400 1.400 0 0 1-2.800 0V19h-1.900v7.500a1.400 1.400 0 0 1-2.800 0V19H8.500v7.500a1.400 1.400 0 0 1-2.800 0V19H3.800v7.500a1.400 1.400 0 0 1-2.800 0V7a4 4 0 0 1 4-4Z' }, // un peigne
+  { signe: '🧸', nom: 'Nounou', y: 16.5, dessin: 'M6 1a5 5 0 0 1 4.700 3.300 16 16 0 0 1 10.600 0A5 5 0 1 1 28.500 10.400 12.500 12.500 0 0 1 30.500 17C30.500 24 24 29 16 29S1.500 24 1.500 17a12.500 12.500 0 0 1 2-6.600A5 5 0 0 1 6 1Z' }, // une tête d'ourson
+  { signe: '💼', nom: 'Déplacement pro', y: 18, dessin: 'M9.500 7V5A4 4 0 0 1 13.500 1h5a4 4 0 0 1 4 4v2H27a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4ZM12.300 7h7.400V5a1.200 1.200 0 0 0-1.200-1.200h-5A1.200 1.200 0 0 0 12.300 5Z' }, // une mallette
+  { signe: '🧳', nom: 'Voyage', y: 16.5, dessin: 'M9 7.500V1.800A1.300 1.300 0 0 1 10.300.500h11.400A1.300 1.300 0 0 1 23 1.800v5.700h2a4 4 0 0 1 4 4v11a4 4 0 0 1-3 3.900v.8a2.300 2.300 0 0 1-4.600 0V26.500H10.600v.7a2.300 2.300 0 0 1-4.600 0v-.8a4 4 0 0 1-3-3.900v-11a4 4 0 0 1 4-4ZM11.600 7.500h8.800V3.100h-8.800Z' }, // une valise à roulettes
 ];
+const leType = signe => TYPES.find(t => t.signe === signe);
+/** Le type montré : celui qui est choisi, ou celui que dit déjà le premier mot d'une absence ou d'une nounou. */
+const signeVu = e => e.signe || (e.maison === 'Nounou' ? '🧸' : /^en déplacement/.test(e.etat || '') ? '💼' : e.etat === 'en voyage' ? '🧳' : '');
+function silhouette(type) {
+  const svg = forme('svg', { viewBox: '0 0 32 30', 'aria-hidden': 'true', 'data-type': type.nom }, 'type');
+  svg.append(forme('path', { d: type.dessin, 'fill-rule': 'evenodd' }));
+  return svg;
+}
 /** « 🏃 judo » devient { signe: '🏃', titre: 'judo' }. Une autre icône reste dans le titre. */
 function lireSigne(titre) {
   const t = TYPES.find(x => titre.startsWith(x.signe.replace('\uFE0F', '')));
@@ -526,7 +538,7 @@ function comprendre(recu) {
   const lire = e => {
     const lu = separer(e.titre, connus);
     lu.prenoms.forEach(p => { if (!connus.includes(p)) connus.push(p); });
-    const { signe, titre: nu } = lireSigne(lu.titre), type = TYPES.find(t => t.signe === signe);
+    const { signe, titre: nu } = lireSigne(lu.titre), type = leType(signe);
     const titre = nu || (type ? type.nom : 'Sans titre'), prenoms = [...new Set([...e.prenoms, ...lu.prenoms])];
     e = { ...e, signe: signe || e.signe || '' };
     return NOUNOU.test(titre) ? { ...e, maison: 'Nounou', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } } : { ...e, titre, prenoms };
@@ -634,13 +646,12 @@ function types() {
   champ('types').replaceChildren(...TYPES.map(t => {
     const b = el('button', '');
     b.type = 'button';
-    b.append(pastille(t.signe), t.nom);
-    b.firstChild.setAttribute('aria-hidden', 'true');
+    b.append(silhouette(t), t.nom);
     b.setAttribute('aria-pressed', String(t.signe === ouvert.signe));
     b.onclick = () => { ouvert.signe = ouvert.signe === t.signe ? '' : t.signe; types(); };
     return b;
   }));
-  const choisi = TYPES.find(t => t.signe === ouvert.signe);
+  const choisi = leType(ouvert.signe);
   champ('titre').placeholder = choisi ? choisi.nom : ''; // sans titre, c'est le nom du type qui sera écrit
 }
 
