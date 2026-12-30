@@ -239,7 +239,7 @@ function ouvrir(e, jour, bandeau) {
     ? 'du ' + enLettres(enTexte(e.debut)) + (e.journee ? '' : ', ' + heure(enTexte(e.debut)) + ',') + ' au ' + enLettres(jour) + (bandeau.rentre ? ', ' + bandeau.rentre : '')
     : enLettres(jour) + (e.horaire === 'Journée' ? ', toute la journée' : ', ' + e.horaire.replace(/^[DJ]/, l => l.toLowerCase()));
   // En journée entière, la fin est le lendemain à minuit.
-  const personne = e.saisi ? ['À la maison', ...e.prenoms].join(', ') : e.maison ? e.titre + ', à la maison' : e.prenoms.join(', ') || INCONNU;
+  const personne = e.de && VACANCES.test(e.titre) ? 'Pas d\u2019école' : e.saisi ? ['À la maison', ...e.prenoms].join(', ') : e.maison ? e.titre + ', à la maison' : e.prenoms.join(', ') || INCONNU;
   montrerFiche(e.saisi ? e.titre : e.maison || e.titre, personne, quand, e.lieu,
     e.id && { ...e, ...(e.saisi || (e.maison && { titre: e.maison.toLowerCase(), prenoms: e.titre.split(', ') })), debut: enTexte(e.debut), fin: enTexte(e.journee ? e.fin - 1 : e.fin) });
 }
@@ -320,6 +320,17 @@ function titreDeSemaine(i) {
   return li;
 }
 
+/** Le nom des vacances, une seule fois : le premier jour, ou aujourd'hui si elles ont commencé. Le trait dit le reste. */
+function debutDeVacances(v) {
+  const b = el('button', 'vacances'), svg = forme('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  b.type = 'button';
+  b.dataset.id = v.id;
+  svg.append(forme('path', { d: SOLEIL }));
+  b.append(svg, el('span', '', v.titre));
+  b.onclick = () => v.de === v.a ? ouvrir(v, v.a) : ouvrir(v, v.a, {});
+  return b;
+}
+
 function dessiner() {
   affiche = null;
   filtres();
@@ -345,16 +356,18 @@ function dessiner() {
 
     // Le jour où les enfants changent de maison, le bas du ruban prend déjà la couleur de la suivante.
     const change = donnees.gardes.find(g => g.debut.slice(0, 10) === j.date), ensuite = change ? maisonDe(change) : maison;
-    const li = el('li', 'jour ' + maison + (ensuite === maison ? '' : ' vers-' + ensuite) + (i === 0 ? ' auj' : ''));
+    const conge = enVacances(j.date);
+    const li = el('li', 'jour ' + maison + (conge ? ' conge' : '') + (conge && !enVacances(veilleDe(j.date)) ? ' conge-de' : '') + (conge && conge.a === j.date ? ' conge-a' : '') + (ensuite === maison ? '' : ' vers-' + ensuite) + (i === 0 ? ' auj' : ''));
     li.dataset.jour = j.date;
     if (mois !== moisCourant) (titre || li).dataset.mois = mois;
     const quand = el('div', 'quand');
     const nom = el('span', 'nom', JOURS_LONGS[jour][0].toUpperCase());
     nom.setAttribute('role', 'img');
-    nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)) + (ensuite === maison ? '' : ', puis chez ' + majuscule(ensuite) + ' à ' + heure(change.debut)));
+    nom.setAttribute('aria-label', JOURS_LONGS[jour] + (maison === 'sans' ? '' : ', enfants chez ' + majuscule(maison)) + (ensuite === maison ? '' : ', puis chez ' + majuscule(ensuite) + ' à ' + heure(change.debut)) + (conge ? ', ' + conge.titre.toLowerCase() : ''));
     quand.append(nom, el('b', '', Number(j.date.slice(8))));
     moisCourant = mois;
     const suite = el('div', 'suite');
+    if (conge && (i === 0 || conge.de === j.date)) suite.append(debutDeVacances(conge));
     const vus = j.evenements.filter(e => !aDroite.has(e)).filter(e => e.maison || concerne(e));
     suite.append(...vus.filter(e => e.maison).map(e => visite(e, j.date)), ...vus.filter(e => !e.maison).map(e => ligne(e, j.date)));
     li.append(quand, suite);
@@ -526,6 +539,10 @@ function avecLaVeille(recu) {
 }
 
 /** Complète ce que le programme renvoie : personnes, couleurs et absences se lisent dans les titres. */
+// Les vacances scolaires sont un état, comme la garde : un trait à côté des dates, pas un rendez-vous. Une journée entière, sans personne.
+const VACANCES = /^[^\p{L}\p{N}]*(vacances( scolaires| (de |d['\u2019])(la )?(toussaint|no[ëe]l|hiver|f[ée]vrier|printemps|p[âa]ques|[ée]t[ée]))?|pont de l['\u2019]ascension)$/iu;
+const enVacances = jour => (donnees.vacances || []).find(v => v.de <= jour && jour <= v.a);
+const SOLEIL = 'M12 6.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11ZM11 1h2v3.500h-2ZM11 19.500h2V23h-2ZM1 11h3.500v2H1ZM19.500 11H23v2h-3.500ZM3.500 4.900 4.900 3.500 7.400 6 6 7.400ZM16.600 18 18 16.600 20.500 19.100 19.100 20.500ZM19.100 3.500 20.500 4.900 18 7.400 16.600 6ZM6 16.600 7.400 18 4.900 20.500 3.500 19.100Z';
 const NOUNOU = /^[^\p{L}\p{N}]*nounou(?![\p{L}\p{N}])/iu; // quelqu'un vient à la maison, comme pour le ménage
 const estMenage = (signe, titre, prenoms) => signe === '🧹' || (!prenoms.length && /^m[ée]nage$/i.test(titre));
 function comprendre(recu) {
@@ -540,8 +557,12 @@ function comprendre(recu) {
     if (estMenage(e.signe, titre, prenoms)) return { ...e, signe: '🧹', maison: 'Ménage', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } };
     return NOUNOU.test(titre) ? { ...e, maison: 'Nounou', titre: majuscule(titre), prenoms, saisi: { titre, prenoms } } : { ...e, titre, prenoms };
   };
-  const deplacements = recu.deplacements.map(lire);
+  const deplacements = recu.deplacements.map(lire), vacances = new Map();
   const jours = soirees(recu.jours).map(j => ({ ...j, evenements: j.evenements.map(e => e.maison ? e : lire(e)).filter(e => {
+    if (e.journee && !e.prenoms.length && VACANCES.test(e.titre)) {
+      vacances.set(e.id, { ...e, de: enTexte(e.debut).slice(0, 10), a: enTexte(e.fin - 1).slice(0, 10) });
+      return false;
+    }
     const parti = !e.maison && e.prenoms.length && /^[^\p{L}\p{N}]*(déplacement|deplacement|absente?)(?![\p{L}\p{N}])(\s+pro(?![\p{L}\p{N}]))?[\s,:-]*(?:(?:à|a|au|aux|en)\s+)?/iu.exec(e.titre);
     if (!parti) return true;
     const mot = sansAccent(parti[1]);
@@ -557,7 +578,7 @@ function comprendre(recu) {
   const vus = new Set([...deplacements.filter(d => d.debut < fin), ...jours.filter(j => j.date < fin).flatMap(j => j.evenements)].flatMap(e => e.prenoms));
   const autres = connus.slice(recu.prenoms.length).sort((a, b) => a.localeCompare(b, 'fr'));
   const couleurs = Object.fromEntries([...recu.prenoms, ...autres].map((p, i) => [p, TEINTES[i % TEINTES.length]]));
-  return { repetition: recu.repetition, gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
+  return { vacances: [...vacances.values()], repetition: recu.repetition, gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
 // ───────────── Lecture de l'agenda ─────────────

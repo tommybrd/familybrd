@@ -1,6 +1,6 @@
 :root {
   --fond: #eef2f4; --carte: #ffffff; --encre: #15212b; --doux: #5b6975; --trait: #dbe2e7; --we: #dfe6ec; --trait-we: #cbd6de;
-  --papa: #a9cdf4; --maman: #f6b6cf; --route: #f2d27a; --visite: #bfe5d0; --sur: #1b2733; /* aplats pastel, et leur texte */
+  --papa: #a9cdf4; --maman: #f6b6cf; --route: #f2d27a; --visite: #bfe5d0; --conge: #e8772e; --conge-t: #a8480c; --sur: #1b2733; /* aplats pastel, et leur texte */
   --papa-t: #2a64a5; --maman-t: #b03a6b; /* mêmes teintes, assez foncées pour du texte */
   /* Les onze couleurs de Google Agenda, assez foncées pour du texte. */
   --sur-rond: #fff; --g1: #5a63b0; --g2: #2a7459; --g3: #8e24aa; --g4: #b8473d; --g5: #8a6400; --g6: #c0400f; --g7: #0b6f9e; --g8: #5f6368; --g9: #2b5ea7; --g10: #0b7a3e; --g11: #c1121f;
@@ -9,7 +9,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --fond: #0f171d; --carte: #18232b; --encre: #e8eef2; --doux: #9aa9b5; --trait: #2a3842; --we: #1d2b36; --trait-we: #30434f;
-    --papa: #9cc3ee; --maman: #f0aac6; --route: #e8c973; --visite: #a3d3b8; --sur: #14202b;
+    --papa: #9cc3ee; --maman: #f0aac6; --route: #e8c973; --visite: #a3d3b8; --conge: #f59a5b; --conge-t: #f7ab75; --sur: #14202b;
     --papa-t: #a9cdf4; --maman-t: #f6b6cf;
     --sur-rond: #14202b; --g1: #aab4f0; --g2: #7fd0ae; --g3: #d59be6; --g4: #f2a29b; --g5: #f0cd5a; --g6: #f7a07c; --g7: #7cc8ee; --g8: #b5bbc1; --g9: #7fb0f0; --g10: #7fd29c; --g11: #f28b8b;
   }
@@ -72,6 +72,13 @@ li.semaine:first-child { padding-top: 0; }
 li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 .papa { --maison: var(--papa); --maison-t: var(--papa-t); } .maman { --maison: var(--maman); --maison-t: var(--maman-t); } .sans { --maison: var(--trait); }
 .sans .quand { color: var(--encre); }
+/* Les vacances scolaires : un trait le long des dates, et leur nom le premier jour. */
+.conge { position: relative; }
+.conge::before { content: ''; position: absolute; top: 0; bottom: 0; left: 52px; width: 4px; background: var(--conge); }
+.conge-de::before, .semaine + .conge::before { border-top-left-radius: 2px; border-top-right-radius: 2px; }
+.conge-a::before, .conge:has(+ .semaine)::before { border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
+.vacances { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 3px 0 3px 4px; border: 0; background: none; color: var(--conge-t); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.vacances svg { flex: none; width: 22px; height: 22px; fill: var(--conge); }
 /* Les enfants changent de maison ce jour-là : le bas du ruban prend la couleur de la suivante. */
 .vers-papa { --apres: var(--papa); } .vers-maman { --apres: var(--maman); }
 .vers-papa .quand, .vers-maman .quand { padding-bottom: 13px; background: linear-gradient(to top, var(--apres) 11px, var(--maison) 11px); }
