@@ -20,11 +20,12 @@
 <header id="entete"><div class="haut-int">
   <div class="haut">
     <h1 id="titre">FamilyBrd</h1>
+    <button class="filtrer" id="filtrer" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filtres" hidden></button>
     <button class="relire" id="inviter" type="button" aria-label="Envoyer le lien de la famille" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.500M7.500 8 12 3.500 16.500 8"/><path d="M8 11H5.500v9.500h13V11H16"/></svg></button>
     <button class="relire" id="relire" type="button" aria-label="Actualiser"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 4v7h-7"/></svg></button>
   </div>
-  <nav class="raccourcis" id="raccourcis" aria-label="Aller à un mois" hidden></nav>
   <div class="filtres" id="filtres" role="group" aria-label="Filtrer par personne" hidden></div>
+  <nav class="raccourcis" id="raccourcis" aria-label="Aller à un mois" hidden></nav>
   <p class="avis" id="avis" role="status" hidden></p>
 </div></header>
 <main>
@@ -74,6 +75,17 @@
     </div>
     <label for="rdv-lieu">Lieu</label>
     <input id="rdv-lieu" type="text" maxlength="500" autocomplete="off" enterkeyhint="done">
+    <div class="quand2 rythme" id="rdv-rythme">
+      <label for="rdv-repete">Se répète</label>
+      <select id="rdv-repete"><option value="">Jamais</option><option value="jour">Tous les jours</option><option value="semaine">Toutes les semaines</option><option value="quinzaine">Toutes les 2 semaines</option><option value="mois">Tous les mois</option><option value="an">Tous les ans</option></select>
+      <label for="rdv-jusque">Jusqu’au</label>
+      <input id="rdv-jusque" type="date" aria-describedby="rdv-sansfin">
+      <p class="note" id="rdv-sansfin">Sans date, ça continue.</p>
+    </div>
+    <fieldset id="rdv-portees" hidden>
+      <legend>Il se répète. Changer :</legend>
+      <div class="portee"><button id="rdv-une" type="button">Cette date</button><button id="rdv-toutes" type="button">Toutes les dates</button></div>
+    </fieldset>
     <p class="note" id="rdv-serie">Il se répète : seule cette date change. Pour toute la série, passe par Google Agenda.</p>
     <p class="erreur" id="rdv-erreur" role="alert"></p>
     <div class="deux">

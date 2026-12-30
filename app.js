@@ -154,10 +154,23 @@ function filtres() {
     b.type = 'button';
     if (p) b.style.setProperty('--c', couleur(p));
     b.setAttribute('aria-pressed', String(filtre === p));
-    b.onclick = () => { filtre = p; dessiner(); };
+    b.onclick = () => { filtre = p; choix(false); dessiner(); $('filtrer').focus({ preventScroll: true }); };
     return b;
   }));
+  const bouton = $('filtrer');
+  bouton.textContent = filtre === null ? 'Tous' : filtre === moi ? 'Moi' : filtre;
+  bouton.setAttribute('aria-label', 'Personne affichée : ' + bouton.textContent);
+  bouton.classList.toggle('choisi', filtre !== null);
+  bouton.style.setProperty('--c', filtre ? couleur(filtre) : '');
 }
+/** Ouvre ou ferme la liste des personnes, sous le bouton en haut à droite. */
+function choix(oui) {
+  $('filtres').hidden = !oui;
+  $('filtrer').setAttribute('aria-expanded', String(oui));
+}
+$('filtrer').onclick = () => choix($('filtres').hidden);
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#filtres, #filtrer')) choix(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') choix(false); });
 
 const bas = () => document.querySelector('header').getBoundingClientRect().bottom;
 const debutsDeMois = () => [...document.querySelectorAll('[data-mois]')];
@@ -544,7 +557,7 @@ function comprendre(recu) {
   const vus = new Set([...deplacements.filter(d => d.debut < fin), ...jours.filter(j => j.date < fin).flatMap(j => j.evenements)].flatMap(e => e.prenoms));
   const autres = connus.slice(recu.prenoms.length).sort((a, b) => a.localeCompare(b, 'fr'));
   const couleurs = Object.fromEntries([...recu.prenoms, ...autres].map((p, i) => [p, TEINTES[i % TEINTES.length]]));
-  return { gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
+  return { repetition: recu.repetition, gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
 // ───────────── Lecture de l'agenda ─────────────
@@ -560,7 +573,7 @@ function montrer(copie) {
   const jours = copie.donnees.jours.filter(j => j.date >= auj);
   if (!jours.length) return false;
   donnees = comprendre({ ...copie.donnees, jours });
-  $('ajouter').hidden = $('inviter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = false;
+  $('ajouter').hidden = $('inviter').hidden = $('filtrer').hidden = $('raccourcis').hidden = $('identite').hidden = false;
   identite();
   $('accueil').hidden = true;
   conseiller();
@@ -663,7 +676,10 @@ function saisir(e) {
   champ('au').value = e.fin.slice(0, 10);
   champ('de').value = e.journee ? '09:00' : e.debut.slice(11);
   champ('a').value = e.journee ? '10:00' : e.fin.slice(11);
-  champ('serie').hidden = !e.serie;
+  ouvert.serie = Boolean(e.serie);
+  champ('repete').value = champ('jusque').value = '';
+  rythme();
+  porter('');
   proposes = [...new Set([...personnes(), ...e.prenoms])];
   types();
   parDefaut = !e.v;
@@ -716,6 +732,21 @@ const sansAccent = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /** Le prénom tel qu'il est déjà dans l'agenda, s'il y est. */
 const memeNom = (p, liste) => liste.find(x => sansAccent(x) === sansAccent(p)) || p;
 
+// Ce qui se répète. Un programme plus ancien ne sait pas le faire : rien n'est alors proposé.
+function rythme() {
+  champ('rythme').hidden = !donnees.repetition || ouvert.serie;
+  document.querySelectorAll('[for="rdv-jusque"], #rdv-jusque, #rdv-sansfin').forEach(n => { n.hidden = !champ('repete').value; });
+  champ('serie').hidden = !ouvert.serie || Boolean(donnees.repetition);
+  champ('portees').hidden = !ouvert.serie || !donnees.repetition;
+}
+/** « serie » : ce qu'on enregistre ou supprime vaut pour toutes les dates ; vide : pour celle-ci seulement. */
+function porter(portee) {
+  ouvert.portee = portee;
+  champ('une').setAttribute('aria-pressed', String(!portee));
+  champ('toutes').setAttribute('aria-pressed', String(Boolean(portee)));
+  suppression(false);
+}
+
 function journee() { champ('de').hidden = champ('a').hidden = champ('journee').checked; }
 
 const bornes = () => champ('journee').checked ? ['00:00', '00:00'] : [champ('de').value, champ('a').value];
@@ -736,16 +767,16 @@ function decaler() {
 function erreurSaisie(texte) { champ('erreur').textContent = texte; }
 function occupe(oui) {
   $('saisie').setAttribute('aria-busy', String(oui));
-  $('rdv').querySelectorAll('button, input').forEach(b => { b.disabled = oui; });
+  $('rdv').querySelectorAll('button, input, select').forEach(b => { b.disabled = oui; });
   champ('ok').textContent = oui ? 'Un instant…' : 'Enregistrer';
 }
 /** Supprimer demande deux touches : la première prévient, la deuxième supprime. */
 function suppression(prevenu) {
   const b = champ('supprimer');
   b.hidden = !ouvert.v;
-  b.textContent = prevenu ? 'Oui, supprimer pour de bon' : champ('serie').hidden ? 'Supprimer' : 'Supprimer cette date';
+  b.textContent = prevenu ? 'Oui, supprimer pour de bon' : !ouvert.serie ? 'Supprimer' : ouvert.portee ? 'Supprimer cette date et les suivantes' : 'Supprimer cette date';
   b.classList.toggle('sur', prevenu);
-  b.onclick = () => prevenu ? envoyer({ action: 'supprimer', id: ouvert.id, v: ouvert.v }) : suppression(true);
+  b.onclick = () => prevenu ? envoyer({ action: 'supprimer', id: ouvert.id, v: ouvert.v, portee: ouvert.portee || undefined }) : suppression(true);
 }
 
 function enregistrer() {
@@ -757,10 +788,13 @@ function enregistrer() {
   if (!complet()) return erreurSaisie('Il manque une date ou une heure.');
   const duree = enMinutes(champ('au').value, a) - enMinutes(champ('du').value, de);
   if (duree < 0 || (duree === 0 && !champ('journee').checked)) return erreurSaisie('La fin doit être après le début.');
+  const repete = champ('rythme').hidden ? '' : champ('repete').value;
+  if (repete && champ('jusque').value && champ('jusque').value < champ('du').value) return erreurSaisie('La répétition finit avant de commencer.');
   envoyer({
     action: ouvert.v ? 'modifier' : 'creer', id: ouvert.id, v: ouvert.v,
     signe: ouvert.signe, titre: champ('titre').value, prenoms: seul && !ouvert.seul ? [] : [...choisis], journee: champ('journee').checked,
     debut: champ('du').value + ' ' + de, fin: champ('au').value + ' ' + a, lieu: champ('lieu').value,
+    ...(repete && { repete, jusque: champ('jusque').value }), portee: ouvert.portee || undefined,
   });
 }
 
@@ -809,7 +843,7 @@ function retrouver(demande) {
   if (!visible) return dire('Enregistré, mais hors des dates affichées ici.');
   const place = li.getBoundingClientRect();
   if (place.top < bas() || place.bottom > innerHeight - 90) aller(li, li === document.querySelector('.jour'));
-  const ligneNeuve = [...li.querySelectorAll('[data-id]')].find(b => b.dataset.id === demande.id);
+  const ligneNeuve = [...li.querySelectorAll('[data-id]')].find(b => b.dataset.id === demande.id || b.dataset.id.startsWith(demande.id + '_'));
   if (ligneNeuve) ligneNeuve.classList.add('neuf');
   dire('Enregistré.');
 }
@@ -825,6 +859,9 @@ $('ajouter').onclick = nouveau;
 $('rdv').onsubmit = e => { e.preventDefault(); enregistrer(); };
 champ('annuler').onclick = () => $('saisie').close();
 champ('titre').onchange = prendreEtiquettes;
+champ('repete').onchange = rythme;
+champ('une').onclick = () => porter('');
+champ('toutes').onclick = () => porter('serie');
 champ('journee').onchange = () => { journee(); mesurer(); };
 champ('du').onchange = champ('de').onchange = decaler;
 champ('au').onchange = champ('a').onchange = mesurer;
@@ -838,7 +875,7 @@ function demander(erreur) {
   avis('');
   history.replaceState(null, '', location.pathname);
   $('liste').replaceChildren();
-  $('ajouter').hidden = $('inviter').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
+  $('ajouter').hidden = $('inviter').hidden = $('filtrer').hidden = $('filtres').hidden = $('raccourcis').hidden = $('identite').hidden = true;
   if ($('qui').open) $('qui').close();
   $('erreur').textContent = erreur || '';
   $('erreur').hidden = !erreur;
@@ -950,7 +987,7 @@ function perchoirs() {
   const texte = document.createRange();
   texte.selectNodeContents($('titre'));
   const titre = texte.getBoundingClientRect(), bouton = $('ajouter').getBoundingClientRect();
-  const droite = $($('inviter').hidden ? 'relire' : 'inviter').getBoundingClientRect().left;
+  const droite = $('filtrer').getBoundingClientRect().left;
   return [
     { de: titre.right + 10, a: droite - TAILLE.l, y: titre.bottom - 4 },
     { de: bouton.left + 14, a: bouton.right - 14 - TAILLE.l, y: bouton.top + 1 },

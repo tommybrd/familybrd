@@ -35,9 +35,12 @@ h1 { flex: 1; margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01
 .raccourcis button { flex: none; min-height: 40px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent;
   background: none; color: var(--doux); font: inherit; font-size: 15px; cursor: pointer; }
 .raccourcis button[aria-current="true"] { color: var(--encre); font-weight: 600; border-bottom-color: var(--encre); }
-.filtres { display: flex; gap: 3px; padding: 5px 0; }
-.filtres button { flex: 1 1 auto; min-height: 40px; min-width: 0; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: var(--c, var(--doux));
-  font: inherit; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.haut-int { position: relative; }
+.filtrer { flex: none; display: flex; align-items: center; gap: 7px; max-width: 40vw; min-height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--we); color: var(--encre); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.filtrer::after { content: ''; flex: none; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.filtrer.choisi { background: var(--c); color: var(--sur-rond); }
+.filtres { position: absolute; z-index: 1; top: 42px; right: 12px; display: grid; min-width: 170px; padding: 6px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
+.filtres button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--c, var(--encre)); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; }
 .filtres button[aria-pressed="true"] { background: var(--encre); color: var(--fond); }
 button:focus-visible, a:focus-visible, .colle:focus-visible { outline: 3px solid var(--papa-t); outline-offset: 2px; }
 
@@ -114,9 +117,9 @@ li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 .fiche h2 .type { width: 26px; height: 24px; margin-right: 8px; vertical-align: -4px; }
 .saisie label, .saisie legend { padding: 0; color: var(--doux); font-size: 14px; }
 .saisie legend span { color: var(--encre); font-weight: 600; }
-.saisie input:not([type="checkbox"]) { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;
+.saisie input:not([type="checkbox"]), .saisie select { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; height: 46px; margin: 3px 0 12px; padding: 0 11px;
   border: 1px solid var(--trait-we); border-radius: 10px; background: var(--fond); color: var(--encre); font: inherit; text-align: left; }
-.saisie input:focus-visible { outline: 2px solid var(--papa-t); outline-offset: 0; }
+.saisie input:focus-visible, .saisie select:focus-visible { outline: 2px solid var(--papa-t); outline-offset: 0; }
 .saisie input::-webkit-date-and-time-value { text-align: left; }
 .saisie fieldset { min-width: 0; margin: 0 0 6px; padding: 0; border: 0; }
 .choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0 0 -4px; }
@@ -126,8 +129,14 @@ li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 .saisie .coche { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--encre); font-size: 16px; }
 .coche input { width: 22px; height: 22px; margin: 0; accent-color: var(--papa-t); }
 .quand2 { display: grid; grid-template-columns: 46px minmax(0, 1fr) 104px; align-items: center; gap: 8px; margin: 2px 0 12px; }
-.saisie .quand2 input { margin: 0; }
+.saisie .quand2 input, .saisie .quand2 select { margin: 0; }
 .quand2:has([type="time"][hidden]) { grid-template-columns: 46px minmax(0, 1fr); }
+.saisie .quand2.rythme { grid-template-columns: 68px minmax(0, 1fr); }
+.saisie .rythme .note { grid-column: 2; margin: -4px 0 0; }
+.saisie .rythme select { padding-right: 34px; background-image: linear-gradient(45deg, transparent 50%, var(--doux) 50%), linear-gradient(-45deg, transparent 50%, var(--doux) 50%); background-size: 6px 6px; background-position: right 17px center, right 11px center; background-repeat: no-repeat; }
+.portee { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 5px 0 8px; }
+.portee button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: var(--we); color: var(--encre); font: inherit; font-size: 15px; cursor: pointer; }
+.portee button[aria-pressed="true"] { background: var(--encre); color: var(--fond); font-weight: 600; }
 .fiche .note, .saisie .erreur { margin: 0 0 8px; font-size: 14px; }
 .fiche .note { color: var(--doux); } .saisie .erreur { color: var(--maman-t); font-weight: 600; }
 .saisie .deux { margin-top: 4px; }
