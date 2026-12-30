@@ -560,13 +560,14 @@ async function demanderLien(raison) {
   for (;;) {
     const a = new Alert();
     a.title = 'FamilyBrd';
-    a.message = raison || 'Copie le lien de la famille dans le message que tu as reçu, puis reviens ici et touche « Coller le lien ».';
+    a.message = raison || 'Copie le lien de la famille dans le message que tu as reçu, puis reviens ici et touche « Coller le lien ». Tu peux aussi le coller toi-même dans la case.';
+    a.addTextField('Lien de la famille');
     a.addAction('Coller le lien');
     a.addCancelAction('Annuler');
     if (await a.presentAlert() === -1) return null;
-    const trouvee = FORME_CLE.exec(Pasteboard.pasteString() || '');
+    const trouvee = FORME_CLE.exec(a.textFieldValue(0)) || FORME_CLE.exec(Pasteboard.pasteString() || '');
     if (trouvee) { const cle = trouvee[0].toLowerCase(); Keychain.set(TROUSSEAU, cle); memoire.oublier(); return cle; }
-    raison = 'Ce texte ne contient pas le lien. Copie-le en entier, puis réessaie.';
+    raison = 'Je ne trouve pas le lien dans ce que tu as copié. Copie-le de nouveau, ou colle-le toi-même dans la case : il finit par « #cle= » et une suite de lettres et de chiffres.';
   }
 }
 

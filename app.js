@@ -963,7 +963,8 @@ function demarrer(texte) {
 $('inviter').onclick = async () => {
   const url = location.origin + location.pathname + '#cle=' + cle;
   try {
-    if (navigator.share) return await navigator.share({ title: 'FamilyBrd', text: 'L\u2019agenda de la famille. Ouvre le lien et choisis ton prénom.', url });
+    // Le lien est dans le texte : partagé à part, « Copier » sur iPhone peut ne donner que la phrase, sans le lien.
+    if (navigator.share) return await navigator.share({ title: 'FamilyBrd', text: 'L\u2019agenda de la famille. Ouvre le lien et choisis ton prénom.\n' + url });
     await navigator.clipboard.writeText(url);
     dire('Lien copié : colle-le dans un message.');
   } catch (e) {
