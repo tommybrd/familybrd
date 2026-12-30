@@ -48,11 +48,11 @@ button:focus-visible, a:focus-visible, .colle:focus-visible { outline: 3px solid
 ol { display: grid; grid-template-columns: minmax(0, 1fr) auto; list-style: none; margin: 0; padding: 12px 0 0; }
 li { display: grid; grid-column: 1 / -1; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; }
 li.bande { grid-column: 2; justify-self: end; position: relative; display: block; width: 44px; padding: 10px 0 0; border-radius: 10px; }
-.bande.route { background: var(--route); color: var(--sur); cursor: pointer; }
-.bande.long { background: var(--carte); box-shadow: inset 0 0 0 1px var(--trait); cursor: pointer; }
+/* Une seule couleur : le jaune veut dire « plusieurs jours ». Le dessin dit déjà qui et quoi. */
+.bande { background: var(--route); color: var(--sur); cursor: pointer; }
 .bande .colle { position: sticky; top: calc(var(--bas, 180px) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 10px; }
 .bande .texte { writing-mode: vertical-rl; font-weight: 600; font-size: 15px; line-height: 20px; white-space: nowrap; }
-.bande.long .texte { max-width: 36px; overflow: hidden; font-weight: 400; font-size: 14px; line-height: 18px; white-space: normal; }
+.bande.long .texte { max-width: 36px; overflow: hidden; font-size: 14px; line-height: 18px; white-space: normal; }
 .bande .ronds { flex-direction: column; }
 .quand { background: var(--maison); color: var(--sur); text-align: center; line-height: 1.1; }
 /* La lettre et le numéro ont la même hauteur de ligne : leurs milieux tombent en face. */
@@ -95,7 +95,6 @@ li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 /* Un passage à la maison : une bande menthe, fine, avec un balai. La même en jaune pour une absence d'un jour. */
 .visite { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin: 3px 0; padding: 2px 9px 2px 8px; border: 0; border-radius: 8px;
   background: var(--visite); color: var(--sur); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; }
-.visite.route { background: var(--route); padding-left: 3px; }
 .visite svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
 /* Le ménage : juste le balai, à la couleur du texte. */
 .visite.balai { justify-content: flex-start; width: 44px; padding: 2px 0 2px 3px; background: none; color: var(--encre); }

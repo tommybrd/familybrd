@@ -24,7 +24,7 @@ function el(balise, classe, texte) {
 }
 
 // ───────────── Bandeaux à droite ─────────────
-// Ce qui dure plusieurs jours : les absences en jaune, les longs événements en clair. Dit une fois, pas répété chaque jour.
+// Ce qui dure plusieurs jours, absence ou événement : un bandeau jaune. Dit une fois, pas répété chaque jour.
 
 const LARGEUR = 46;
 
@@ -80,12 +80,13 @@ function bandeaux() {
 function poserBandeau(b, lignes, ligneDuJour) {
   const de = ligneDuJour[b.de], a = ligneDuJour[b.a];
   if (b.de === b.a) {
-    // Un bandeau vertical étirerait la ligne.
-    const bande = el('button', 'visite route');
+    // Une absence d'un seul jour est une ligne comme les autres : le jaune est réservé à ce qui dure.
+    if (!concerne(b)) return; // et elle suit le filtre, comme elles
+    const bande = el('button', 'ev route');
     bande.type = 'button';
     bande.onclick = b.ouvrir;
     const horaire = b.part && b.rentre ? b.part + ' à ' + b.rentre : b.rentre ? 'retour ' + b.rentre : b.part ? 'dès ' + b.part : '';
-    bande.append(ronds(b.prenoms, b.signe), el('span', 'quoi', b.texte), el('span', 'h', horaire));
+    bande.append(ronds(b.prenoms, b.signe), el('span', 't', b.texte), el('span', 'h', horaire));
     lignes[de - 1].querySelector('.suite').prepend(bande);
     return;
   }
