@@ -36,14 +36,6 @@ h1 { flex: 1; margin: 0; font-size: 20px; line-height: 1.2; letter-spacing: -.01
   background: none; color: var(--doux); font: inherit; font-size: 15px; cursor: pointer; }
 .raccourcis button[aria-current="true"] { color: var(--encre); font-weight: 600; border-bottom-color: var(--encre); }
 .haut-int { position: relative; }
-/* Ceux qui ont l'appli ouverte en ce moment : leur rond, avec un point vert. */
-.presents { flex: none; display: flex; gap: 5px; align-items: center; min-width: 40px; min-height: 44px; margin: -4px 0; padding: 0 2px; border: 0; background: none; font: inherit; cursor: pointer; justify-content: flex-end; }
-.present { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: var(--sur-rond); font-size: 11px; font-weight: 700; line-height: 1; }
-.present::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--fond); border-radius: 50%; background: #1fa855; }
-.present.plus, .present.nombre { background: var(--we); color: var(--encre); }
-.present.nombre { font-size: 14px; }
-@media (max-width: 350px) { .haut:has(.presents:not([hidden])) h1 { font-size: 16px; } }
-.present.plus::after { content: none; }
 .filtrer { flex: none; display: flex; align-items: center; gap: 7px; max-width: 40vw; min-height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--we); color: var(--encre); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .filtrer::after { content: ''; flex: none; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .filtrer.choisi { background: var(--c); color: var(--sur-rond); }
