@@ -579,7 +579,7 @@ function comprendre(recu) {
   const vus = new Set([...deplacements.filter(d => d.debut < fin), ...jours.filter(j => j.date < fin).flatMap(j => j.evenements)].flatMap(e => e.prenoms));
   const autres = connus.slice(recu.prenoms.length).sort((a, b) => a.localeCompare(b, 'fr'));
   const couleurs = Object.fromEntries([...recu.prenoms, ...autres].map((p, i) => [p, TEINTES[i % TEINTES.length]]));
-  return { vacances: [...vacances.values()], repetition: recu.repetition, gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
+  return { vacances: [...vacances.values()], repetition: recu.repetition, presence: recu.presence, gardes: recu.gardes, deplacements, jours, couleurs, prenoms: [...vus].sort((a, b) => a.localeCompare(b, 'fr')) };
 }
 
 // ───────────── Lecture de l'agenda ─────────────
@@ -617,6 +617,7 @@ function recevoir(recu) {
   derniere = Date.now();
   avis('');
   montrer(copie);
+  signaler();
   return lu;
 }
 
@@ -891,6 +892,7 @@ $('saisie').oncancel = e => { if ($('saisie').getAttribute('aria-busy') === 'tru
 
 /** Demande le lien de la famille : premier lancement, ou lien remplacé. */
 function demander(erreur) {
+  partir();
   donnees = cle = null;
   memoire.oublier('cle');
   memoire.oublier('copie');
@@ -906,7 +908,7 @@ function demander(erreur) {
 }
 
 // ───────────── Qui utilise cet appareil ─────────────
-// Un simple réglage, gardé ici : il ne donne aucun droit et n'est jamais envoyé.
+// Un simple réglage, gardé ici : il ne donne aucun droit. Il ne part que pour dire à la famille qui a l'appli ouverte.
 
 function identite() {
   $('identite').hidden = !moi;
@@ -934,6 +936,7 @@ function jeSuis(p) {
   $('qui').close();
   identite();
   dessiner();
+  signaler();
 }
 
 $('identite-changer').onclick = choisirQui;
@@ -995,6 +998,57 @@ function rafraichir(discret) {
 document.addEventListener('visibilitychange', () => rafraichir());
 setInterval(() => rafraichir(true), 5 * 60000);
 
+// ───────────── Qui est dans l'appli en ce moment ─────────────
+// L'appli se signale tant qu'elle est à l'écran et qu'on s'en sert. Le programme Apps Script oublie tout en moins d'une minute.
+
+const PRESENCE = { rythme: 15000, repos: 5 * 60000 };
+const appareil = [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join(''); // change à chaque ouverture
+let signale = false, signalEnCours = false, dernierGeste = Date.now();
+const message = fini => JSON.stringify({ cle, action: 'presence', appareil, nom: moi, fini });
+
+function montrerPresents(noms) {
+  const autres = noms.filter(p => typeof p === 'string' && p !== moi), place = autres.length > 2 ? 1 : 2;
+  $('presents').hidden = !autres.length;
+  $('presents').replaceChildren(...autres.slice(0, place).map(p => {
+    const rond = el('span', 'present', sigle(p));
+    rond.style.setProperty('--c', couleur(p));
+    return rond;
+  }), ...(autres.length > place ? [el('span', 'present plus', '+' + (autres.length - place))] : []));
+  // Pas la place pour le titre : juste leur nombre.
+  if (autres.length > 1 && $('titre').scrollWidth > $('titre').clientWidth) $('presents').replaceChildren(el('span', 'present nombre', String(autres.length)));
+  const texte = 'Dans l\u2019appli en ce moment : ' + [...autres, 'toi'].join(', ').replace(/, toi$/, ' et toi') + '.';
+  $('presents').setAttribute('aria-label', texte);
+  $('presents').onclick = () => dire(texte);
+}
+
+async function signaler() {
+  if (signalEnCours || document.hidden || !cle || !moi || !donnees || !donnees.presence) return;
+  if (Date.now() - dernierGeste > PRESENCE.repos) return partir(); // un écran oublié n'est pas quelqu'un
+  signalEnCours = signale = true;
+  try {
+    const reponse = await fetch(SOURCE, { method: 'POST', body: message(false), credentials: 'omit', signal: AbortSignal.timeout(12000) });
+    const recu = await reponse.json();
+    if (signale && recu.presents) montrerPresents(recu.presents);
+  } catch {
+    montrerPresents([]); // sans réseau, on ne sait plus qui est là
+  } finally {
+    signalEnCours = false;
+  }
+}
+
+function partir() {
+  if (signale) navigator.sendBeacon(SOURCE, message(true));
+  signale = false;
+  montrerPresents([]);
+}
+
+setInterval(signaler, PRESENCE.rythme);
+document.addEventListener('visibilitychange', () => { if (document.hidden) partir(); else { dernierGeste = Date.now(); signaler(); } });
+addEventListener('pagehide', partir);
+for (const geste of ['pointerdown', 'touchmove', 'wheel', 'keydown']) {
+  addEventListener(geste, () => { dernierGeste = Date.now(); if (!signale) signaler(); }, { passive: true });
+}
+
 // ───────────── La promenade ─────────────
 // De temps en temps, un ou deux oiseaux de la famille arrivent, se posent à côté du titre ou sur « Ajouter », font
 // quelques pas et repartent. Ils ne prennent jamais une touche, et rien ne tourne entre deux passages.
@@ -1010,7 +1064,7 @@ function perchoirs() {
   const texte = document.createRange();
   texte.selectNodeContents($('titre'));
   const titre = texte.getBoundingClientRect(), bouton = $('ajouter').getBoundingClientRect();
-  const droite = $('filtrer').getBoundingClientRect().left;
+  const droite = ($('presents').hidden ? $('filtrer') : $('presents')).getBoundingClientRect().left; // pas sur les ronds des présents
   return [
     { de: titre.right + 10, a: droite - TAILLE.l, y: titre.bottom - 4 },
     { de: bouton.left + 14, a: bouton.right - 14 - TAILLE.l, y: bouton.top + 1 },
