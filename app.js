@@ -935,6 +935,89 @@ function rafraichir(discret) {
 document.addEventListener('visibilitychange', () => rafraichir());
 setInterval(() => rafraichir(true), 5 * 60000);
 
+// ───────────── La promenade ─────────────
+// De temps en temps, un ou deux oiseaux de la famille arrivent, se posent à côté du titre ou sur « Ajouter », font
+// quelques pas et repartent. Ils ne prennent jamais une touche, et rien ne tourne entre deux passages.
+
+const PROMENADE = { premiere: 5000, entre: [40000, 100000] };
+const TAILLE = { l: 28, h: 25, pieds: 23.5 };
+const sansMouvement = matchMedia('(prefers-reduced-motion: reduce)');
+const entre = (a, b) => a + Math.random() * (b - a);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+/** Où se poser : de « de » à « a », les pieds à la hauteur « y ». Jamais sur du texte. */
+function perchoirs() {
+  const texte = document.createRange();
+  texte.selectNodeContents($('titre'));
+  const titre = texte.getBoundingClientRect(), bouton = $('ajouter').getBoundingClientRect();
+  const droite = $($('inviter').hidden ? 'relire' : 'inviter').getBoundingClientRect().left;
+  return [
+    { de: titre.right + 10, a: droite - TAILLE.l, y: titre.bottom - 4 },
+    { de: bouton.left + 14, a: bouton.right - 14 - TAILLE.l, y: bouton.top + 1 },
+  ].filter(p => p.y > 0 && p.a - p.de > 30);
+}
+
+/** Un trajet courbe entre deux points, en battant des ailes. */
+function voler(o, de, vers, duree) {
+  const haut = { x: (de.x + vers.x) / 2, y: Math.min(de.y, vers.y) - entre(10, 50) }, pas = 14;
+  o.sens(vers.x >= de.x);
+  o.boite.classList.add('vole');
+  return o.boite.animate(Array.from({ length: pas + 1 }, (_, i) => {
+    const t = i / pas, u = 1 - t, ondule = Math.sin(t * Math.PI * 5) * 5 * u * t * 4;
+    return { transform: 'translate(' + (u * u * de.x + 2 * u * t * haut.x + t * t * vers.x) + 'px,' + (u * u * de.y + 2 * u * t * haut.y + t * t * vers.y + ondule) + 'px)' };
+  }), { duration: duree, easing: 'ease-out', fill: 'forwards' }).finished.then(() => o.boite.classList.remove('vole'));
+}
+
+function sautiller(o, de, vers) {
+  o.sens(vers.x >= de.x);
+  const place = (x, y) => 'translate(' + x + 'px,' + y + 'px)';
+  return o.boite.animate([{ transform: place(de.x, de.y) }, { transform: place((de.x + vers.x) / 2, de.y - 6) }, { transform: place(vers.x, vers.y) }],
+    { duration: 240, easing: 'ease-in-out', fill: 'forwards' }).finished;
+}
+
+async function passage(ciel, perchoir, teinte) {
+  const boite = el('div', 'promeneur'), dessin = oiseau(teinte);
+  boite.append(dessin);
+  const o = { boite, sens: droite => dessin.classList.toggle('demi-tour', !droite) };
+  const dehors = () => ({ x: Math.random() < .5 ? -40 : innerWidth + 12, y: entre(.08, .5) * innerHeight });
+  let ici = { x: entre(perchoir.de, perchoir.a), y: perchoir.y - TAILLE.pieds };
+  const depart = dehors();
+  boite.style.transform = 'translate(' + depart.x + 'px,' + depart.y + 'px)';
+  ciel.append(boite);
+  await voler(o, depart, ici, entre(1900, 2600));
+  for (let tour = 0; tour < 3; tour++) {
+    await pause(entre(500, 1500));
+    const cote = ici.x - perchoir.de < 12 ? 1 : perchoir.a - ici.x < 12 ? -1 : Math.random() < .5 ? 1 : -1;
+    for (let n = Math.round(entre(2, 5)); n; n--) {
+      const la = { x: ici.x + cote * 9, y: ici.y };
+      if (la.x < perchoir.de || la.x > perchoir.a) break;
+      await sautiller(o, ici, la);
+      ici = la;
+      await pause(90);
+    }
+  }
+  await pause(entre(600, 1600));
+  await voler(o, ici, { ...dehors(), y: -40 }, entre(1500, 2100));
+}
+
+async function promener() {
+  let suivante = 10000; // ce n'est pas le moment : on repasse bientôt
+  if (donnees && !document.hidden && !sansMouvement.matches && !document.querySelector('dialog[open], .patience')) {
+    const ciel = el('div', 'promenade'), teintes = personnes().map(couleur).sort(() => Math.random() - .5);
+    const places = perchoirs().sort(() => Math.random() - .5).slice(0, Math.random() < .35 ? 2 : 1);
+    ciel.setAttribute('aria-hidden', 'true');
+    document.body.append(ciel);
+    try {
+      await Promise.all(places.map((p, i) => pause(i * 700).then(() => passage(ciel, p, teintes[i % teintes.length] || 'var(--g9)'))));
+    } finally {
+      ciel.remove();
+    }
+    suivante = entre(...PROMENADE.entre);
+  }
+  setTimeout(promener, suivante);
+}
+setTimeout(promener, PROMENADE.premiere);
+
 // ───────────── Installation ─────────────
 
 const installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

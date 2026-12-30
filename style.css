@@ -162,6 +162,15 @@ li:has(+ .semaine) > .quand { border-radius: 0 0 10px 10px; }
 @keyframes flotte { from { transform: translateX(-170px); } to { transform: translateX(max(100vw, 400px)); } }
 @media (prefers-reduced-motion: reduce) { .patience, .patience * { animation: none !important; } }
 
+/* La promenade : un oiseau passe, se pose, et ne gêne aucune touche. */
+.promenade { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.promeneur { position: absolute; top: 0; left: 0; }
+.promeneur .oiseau { width: 28px; height: 25px; animation: none; }
+.promeneur .demi-tour { transform: scaleX(-1); }
+.promeneur .aile { animation: none; }
+.vole .aile { animation: plane .26s ease-in-out infinite; } .vole .pattes { opacity: 0; }
+@keyframes plane { 50% { transform: scaleY(-1); } }
+
 /* Qui utilise cet appareil : demandé une fois, rappelé tout en bas de la liste. */
 .qui h2 { outline: 0; }
 .noms { display: grid; gap: 8px; }
